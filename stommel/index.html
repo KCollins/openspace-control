@@ -24,15 +24,60 @@
       background: #161b22;
       border-bottom: 1px solid #30363d;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
       flex-shrink: 0;
     }
     h1 { font-size: 1.05rem; font-weight: 600; color: #58a6ff; }
     .status-container {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+    }
+    .port-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 2px 6px 2px 8px;
+      font-size: 0.78rem;
+      color: #8b949e;
+    }
+    .port-control input {
+      width: 58px;
+      background: transparent;
+      border: none;
+      color: #e0e6ed;
+      font-size: 0.8rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      outline: none;
+      text-align: center;
+    }
+    .port-control input::-webkit-inner-spin-button,
+    .port-control input::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    #reconnect-btn {
+      background: #21262d;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    #reconnect-btn:hover {
+      background: #292f38;
+      border-color: #58a6ff;
+      color: #58a6ff;
     }
     #sync-badge {
       font-size: 0.75rem;
@@ -215,11 +260,16 @@
   <header>
     <h1>OpenSpace Stommel Diagram Navigator</h1>
     <div class="status-container">
+      <div class="port-control" title="OpenSpace WebSocket Port">
+        <label for="port-input">Port:</label>
+        <input type="number" id="port-input" value="4682" min="1" max="65535" />
+        <button id="reconnect-btn" type="button">Reconnect</button>
+      </div>
       <div id="sync-badge">
         <span class="pulse-dot"></span>
         <span id="sync-text">Sync: Idle</span>
       </div>
-      <div id="status-badge">Connecting to OpenSpace (Port 4682)...</div>
+      <div id="status-badge">Connecting to OpenSpace...</div>
     </div>
   </header>
 
@@ -266,9 +316,12 @@
 
   <script>
     // --- Engine & Sync State ---
-    const OPENSPACE_PORT = 4682;
+    let currentPort = 4682;
+    let openspaceApiInstance = null;
     let openspace = null;
     let nativeSocket = null;
+    let reconnectTimer = null;
+    let connectionGeneration = 0;
     let isConnected = false;
 
     let syncInterval = null;
@@ -277,6 +330,16 @@
 
     // OpenSpace operational floor: 1 meter (log10 = 0)
     const MIN_OPENSPACE_ALT_LOG = 0;
+
+    function getConfiguredPort() {
+      const input = document.getElementById('port-input');
+      const parsed = parseInt(input.value, 10);
+      if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) {
+        return parsed;
+      }
+      input.value = currentPort;
+      return currentPort;
+    }
 
     function updateStatus(connected, message) {
       isConnected = connected;
@@ -353,25 +416,67 @@
       }
     }
 
-    // --- Connection Setup ---
-    function initOpenSpaceConnection() {
+    // --- Connection Setup & Teardown ---
+    function teardownConnections() {
+      connectionGeneration++;
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      stopReverseSync();
+      openspace = null;
+
+      if (openspaceApiInstance && typeof openspaceApiInstance.disconnect === 'function') {
+        try {
+          openspaceApiInstance.disconnect();
+        } catch (e) { /* ignore */ }
+      }
+      openspaceApiInstance = null;
+
+      if (nativeSocket) {
+        try {
+          nativeSocket.onopen = null;
+          nativeSocket.onclose = null;
+          nativeSocket.onerror = null;
+          nativeSocket.close();
+        } catch (e) { /* ignore */ }
+        nativeSocket = null;
+      }
+    }
+
+    function initOpenSpaceConnection(portOverride) {
+      teardownConnections();
+      const gen = connectionGeneration;
+
+      currentPort = portOverride || getConfiguredPort();
+      try {
+        localStorage.setItem('openspace_stommel_port', String(currentPort));
+      } catch (e) { /* ignore storage restrictions */ }
+
+      updateStatus(false, `Connecting to OpenSpace (Port ${currentPort})...`);
+
       if (typeof window.openspaceApi === 'function') {
         try {
-          console.log(`Initializing via openspaceApi library on port ${OPENSPACE_PORT}...`);
-          const api = window.openspaceApi('localhost', OPENSPACE_PORT);
+          console.log(`Initializing via openspaceApi library on port ${currentPort}...`);
+          const api = window.openspaceApi('localhost', currentPort);
+          openspaceApiInstance = api;
 
           api.onConnect(async () => {
+            if (gen !== connectionGeneration) return;
             try {
               openspace = await api.library();
-              updateStatus(true, `Connected to OpenSpace (Port ${OPENSPACE_PORT} - API)`);
+              if (gen !== connectionGeneration) return;
+              updateStatus(true, `Connected to OpenSpace (Port ${currentPort} - API)`);
             } catch (err) {
+              if (gen !== connectionGeneration) return;
               console.error("API handshake error, falling back to native WS:", err);
-              initNativeWebSocket();
+              initNativeWebSocket(currentPort, gen);
             }
           });
 
           api.onDisconnect(() => {
-            updateStatus(false, 'Disconnected from OpenSpace');
+            if (gen !== connectionGeneration) return;
+            updateStatus(false, `Disconnected from OpenSpace (Port ${currentPort})`);
           });
 
           api.connect();
@@ -381,27 +486,31 @@
         }
       }
 
-      initNativeWebSocket();
+      initNativeWebSocket(currentPort, gen);
     }
 
-    function initNativeWebSocket() {
-      console.log(`Initializing native WebSocket driver on ws://localhost:${OPENSPACE_PORT}/...`);
+    function initNativeWebSocket(port, gen) {
+      if (gen !== connectionGeneration) return;
+      console.log(`Initializing native WebSocket driver on ws://localhost:${port}/...`);
       
       try {
-        nativeSocket = new WebSocket(`ws://localhost:${OPENSPACE_PORT}/`);
+        nativeSocket = new WebSocket(`ws://localhost:${port}/`);
 
         nativeSocket.onopen = () => {
-          updateStatus(true, `Connected to OpenSpace (Port ${OPENSPACE_PORT} - Native WS)`);
+          if (gen !== connectionGeneration) return;
+          updateStatus(true, `Connected to OpenSpace (Port ${port} - Native WS)`);
         };
 
         nativeSocket.onclose = () => {
-          updateStatus(false, 'Disconnected (Retrying in 3s...)');
-          setTimeout(initNativeWebSocket, 3000);
+          if (gen !== connectionGeneration) return;
+          updateStatus(false, `Disconnected (Port ${port}, retrying in 3s...)`);
+          reconnectTimer = setTimeout(() => initNativeWebSocket(port, gen), 3000);
         };
 
         nativeSocket.onerror = (err) => {
+          if (gen !== connectionGeneration) return;
           console.error("WebSocket error:", err);
-          updateStatus(false, `Connection Error (Port ${OPENSPACE_PORT})`);
+          updateStatus(false, `Connection Error (Port ${port})`);
         };
       } catch (err) {
         console.error("Failed to establish WebSocket connection:", err);
@@ -1046,8 +1155,28 @@
       }
     });
 
+    // --- Port Control Events ---
+    document.getElementById('reconnect-btn').addEventListener('click', () => {
+      initOpenSpaceConnection(getConfiguredPort());
+    });
+
+    document.getElementById('port-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        initOpenSpaceConnection(getConfiguredPort());
+      }
+    });
+
     resizeCanvas();
-    window.addEventListener('DOMContentLoaded', initOpenSpaceConnection);
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const savedPort = localStorage.getItem('openspace_stommel_port');
+        if (savedPort) {
+          document.getElementById('port-input').value = savedPort;
+        }
+      } catch (e) { /* ignore */ }
+      initOpenSpaceConnection(getConfiguredPort());
+    });
   </script>
 </body>
 </html>
