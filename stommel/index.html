@@ -37,19 +37,19 @@
       align-items: center;
       gap: 10px;
     }
-    .port-control {
+    .header-control {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       background: #0d1117;
       border: 1px solid #30363d;
       border-radius: 6px;
-      padding: 2px 6px 2px 8px;
+      padding: 3px 8px;
       font-size: 0.78rem;
       color: #8b949e;
     }
-    .port-control input {
-      width: 58px;
+    .header-control input[type="number"] {
+      width: 56px;
       background: transparent;
       border: none;
       color: #e0e6ed;
@@ -58,25 +58,42 @@
       outline: none;
       text-align: center;
     }
-    .port-control input::-webkit-inner-spin-button,
-    .port-control input::-webkit-outer-spin-button {
+    .header-control input[type="number"]::-webkit-inner-spin-button,
+    .header-control input[type="number"]::-webkit-outer-spin-button {
       -webkit-appearance: none;
       margin: 0;
     }
-    #reconnect-btn {
+    .header-control input[type="range"] {
+      width: 82px;
+      accent-color: #58a6ff;
+      cursor: pointer;
+    }
+    #fov-val {
+      min-width: 34px;
+      text-align: right;
+      color: #e0e6ed;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .mini-btn {
       background: #21262d;
       color: #c9d1d9;
       border: 1px solid #30363d;
       border-radius: 4px;
-      padding: 3px 8px;
-      font-size: 0.75rem;
+      padding: 2px 7px;
+      font-size: 0.74rem;
       font-weight: 500;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
-    #reconnect-btn:hover {
+    .mini-btn:hover {
       background: #292f38;
       border-color: #58a6ff;
+      color: #58a6ff;
+    }
+    .mini-btn.auto-active {
+      border-color: #1f6feb;
       color: #58a6ff;
     }
     #sync-badge {
@@ -127,7 +144,7 @@
     }
     canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
 
-    /* --- Bottom Control & Readout Deck (Fixed layout so chart never jumps) --- */
+    /* --- Bottom Control & Readout Deck --- */
     #control-deck {
       background: #12161f;
       border-top: 1px solid #30363d;
@@ -260,10 +277,16 @@
   <header>
     <h1>OpenSpace Stommel Diagram Navigator</h1>
     <div class="status-container">
-      <div class="port-control" title="OpenSpace WebSocket Port">
+      <div class="header-control" title="Camera Horizontal Field of View (auto-synced from OpenSpace when available, or drag to override/push)">
+        <label for="fov-slider">H-FoV:</label>
+        <input type="range" id="fov-slider" min="10" max="140" step="1" value="80" />
+        <span id="fov-val">80°</span>
+        <button id="fov-auto-btn" class="mini-btn auto-active" type="button" title="Toggle live FoV sync from OpenSpace">Auto</button>
+      </div>
+      <div class="header-control" title="OpenSpace WebSocket Port">
         <label for="port-input">Port:</label>
         <input type="number" id="port-input" value="4682" min="1" max="65535" />
-        <button id="reconnect-btn" type="button">Reconnect</button>
+        <button id="reconnect-btn" class="mini-btn" type="button">Reconnect</button>
       </div>
       <div id="sync-badge">
         <span class="pulse-dot"></span>
@@ -326,10 +349,33 @@
 
     let syncInterval = null;
     let userClickTimer = null;
+    let glideAnimFrame = null;
     let isUserInteracting = false;
 
-    // OpenSpace operational floor: 1 meter (log10 = 0)
-    const MIN_OPENSPACE_ALT_LOG = 0;
+    // Camera Horizontal FoV (degrees) & live surface distance tracking
+    let horizontalFovDeg = 80;
+    let autoSyncFov = true;
+    let resolvedFovProperty = null;
+    let lastKnownDistanceMeters = 300000; // ~300 km initial reference
+
+    const FOV_PROPERTY_CANDIDATES = [
+      "NavigationHandler.OrbitalNavigator.Camera.HorizontalFov",
+      "NavigationHandler.Camera.HorizontalFov",
+      "RenderEngine.Camera.HorizontalFov"
+    ];
+
+    // Perspective projection helpers:
+    // S = 2 * d * tan(theta / 2)
+    function distanceToSpatialScale(distanceMeters, fovDeg = horizontalFovDeg) {
+      const halfRad = (Math.max(1, Math.min(175, fovDeg)) * Math.PI) / 360;
+      return 2 * Math.max(1e-9, distanceMeters) * Math.tan(halfRad);
+    }
+
+    function spatialScaleToDistance(scaleMeters, fovDeg = horizontalFovDeg) {
+      const halfRad = (Math.max(1, Math.min(175, fovDeg)) * Math.PI) / 360;
+      const denom = 2 * Math.tan(halfRad);
+      return denom > 0 ? Math.max(1e-9, scaleMeters / denom) : scaleMeters;
+    }
 
     function getConfiguredPort() {
       const input = document.getElementById('port-input');
@@ -339,6 +385,63 @@
       }
       input.value = currentPort;
       return currentPort;
+    }
+
+    function setHorizontalFovUI(deg) {
+      horizontalFovDeg = Math.max(10, Math.min(140, deg));
+      document.getElementById('fov-slider').value = Math.round(horizontalFovDeg);
+      document.getElementById('fov-val').textContent = `${Math.round(horizontalFovDeg)}°`;
+    }
+
+    function updateFovAutoButton() {
+      const btn = document.getElementById('fov-auto-btn');
+      btn.classList.toggle('auto-active', autoSyncFov);
+      btn.textContent = autoSyncFov ? 'Auto' : 'Manual';
+    }
+
+    async function fetchOpenSpaceHorizontalFov() {
+      if (!openspace || typeof openspace.getPropertyValue !== 'function') return null;
+
+      const candidates = resolvedFovProperty
+        ? [resolvedFovProperty]
+        : FOV_PROPERTY_CANDIDATES;
+
+      for (const propPath of candidates) {
+        try {
+          const res = await openspace.getPropertyValue(propPath);
+          const val = (res && typeof res === 'object' && 'Value' in res) ? res.Value : res;
+          if (typeof val === 'number' && Number.isFinite(val) && val > 0 && val < 180) {
+            resolvedFovProperty = propPath;
+            return val;
+          }
+        } catch (e) {
+          // Try next candidate path
+        }
+      }
+      return null;
+    }
+
+    async function pushHorizontalFovToOpenSpace(fovDeg) {
+      if (!isConnected) return;
+      const propPath = resolvedFovProperty || FOV_PROPERTY_CANDIDATES[0];
+
+      if (openspace && typeof openspace.setPropertyValueSingle === 'function') {
+        try {
+          await openspace.setPropertyValueSingle(propPath, fovDeg);
+          return;
+        } catch (e) {
+          // Fall through to Lua script if needed
+        }
+      }
+
+      if (nativeSocket && nativeSocket.readyState === WebSocket.OPEN) {
+        const luaScript = `openspace.setPropertyValueSingle("${propPath}", ${fovDeg});`;
+        nativeSocket.send(JSON.stringify({
+          topic: 0,
+          type: "luascript",
+          payload: { script: luaScript }
+        }));
+      }
     }
 
     function updateStatus(connected, message) {
@@ -365,6 +468,40 @@
       }
     }
 
+    // Smoothly glide the reticle to where OpenSpace actually settled
+    function glideReticleTo(targetLogX, targetLogY, durationMs = 450) {
+      if (glideAnimFrame) cancelAnimationFrame(glideAnimFrame);
+
+      const startLogX = activeState.logX;
+      const startLogY = activeState.logY;
+      const deltaX = targetLogX - startLogX;
+      const deltaY = targetLogY - startLogY;
+
+      if (Math.abs(deltaX) < 0.005 && Math.abs(deltaY) < 0.005) {
+        activeState = { logX: targetLogX, logY: targetLogY };
+        drawChart();
+        return;
+      }
+
+      const startTime = performance.now();
+      function step(now) {
+        const t = Math.min(1, (now - startTime) / durationMs);
+        // Cubic ease-out for natural glide-back
+        const ease = 1 - Math.pow(1 - t, 3);
+        activeState = {
+          logX: startLogX + deltaX * ease,
+          logY: startLogY + deltaY * ease
+        };
+        drawChart();
+        if (t < 1) {
+          glideAnimFrame = requestAnimationFrame(step);
+        } else {
+          glideAnimFrame = null;
+        }
+      }
+      glideAnimFrame = requestAnimationFrame(step);
+    }
+
     // --- Reverse Sync Loop ---
     function startReverseSync() {
       if (syncInterval) clearInterval(syncInterval);
@@ -378,15 +515,24 @@
           try {
             let surfaceAltitude = null;
 
-            if (openspace.navigation.distanceToFocusBoundingSphere) {
+            if (openspace.navigation && openspace.navigation.distanceToFocusBoundingSphere) {
               surfaceAltitude = await openspace.navigation.distanceToFocusBoundingSphere();
+            }
+
+            if (autoSyncFov) {
+              const liveFov = await fetchOpenSpaceHorizontalFov();
+              if (typeof liveFov === 'number' && Math.abs(liveFov - horizontalFovDeg) > 0.25) {
+                setHorizontalFovUI(liveFov);
+              }
             }
 
             const deltaTime = await openspace.time.deltaTime();
 
             if (typeof surfaceAltitude === 'number' && typeof deltaTime === 'number') {
-              const safeAltitude = Math.max(1, surfaceAltitude);
-              updateChartStateFromOpenSpace(safeAltitude, Math.abs(deltaTime));
+              const safeDistance = Math.max(1e-6, surfaceAltitude);
+              lastKnownDistanceMeters = safeDistance;
+              const visibleScale = distanceToSpatialScale(safeDistance, horizontalFovDeg);
+              updateChartStateFromOpenSpace(visibleScale, Math.abs(deltaTime));
             }
           } catch (e) {
             // Ignore minor timing gap during camera transition
@@ -403,14 +549,15 @@
       setSyncStatus(false, "Sync: Offline");
     }
 
-    function updateChartStateFromOpenSpace(altitudeMeters, deltaTimeSeconds) {
-      let logX = Math.log10(Math.max(altitudeMeters, 1));
-      logX = Math.max(MIN_OPENSPACE_ALT_LOG, Math.min(maxLogX, logX));
+    function updateChartStateFromOpenSpace(spatialScaleMeters, deltaTimeSeconds) {
+      let logX = Math.log10(Math.max(spatialScaleMeters, Math.pow(10, minLogX)));
+      logX = Math.max(minLogX, Math.min(maxLogX, logX));
 
-      let logY = Math.log10(Math.max(deltaTimeSeconds, 1));
+      let logY = Math.log10(Math.max(deltaTimeSeconds, Math.pow(10, minLogY)));
       logY = Math.max(minLogY, Math.min(maxLogY, logY));
 
       if (Math.abs(activeState.logX - logX) > 0.01 || Math.abs(activeState.logY - logY) > 0.01) {
+        if (glideAnimFrame) cancelAnimationFrame(glideAnimFrame);
         activeState = { logX, logY };
         drawChart();
       }
@@ -425,6 +572,7 @@
       }
       stopReverseSync();
       openspace = null;
+      resolvedFovProperty = null;
 
       if (openspaceApiInstance && typeof openspaceApiInstance.disconnect === 'function') {
         try {
@@ -517,7 +665,7 @@
       }
     }
 
-    async function executeOpenSpaceCommands(altitudeMeters, deltaTimeSeconds) {
+    async function executeOpenSpaceCommands(targetDistanceMeters, deltaTimeSeconds) {
       if (!isConnected) {
         console.warn("Cannot send command: OpenSpace is not connected.");
         return;
@@ -527,18 +675,37 @@
       setSyncStatus(true, "Sync: Command Active");
 
       if (userClickTimer) clearTimeout(userClickTimer);
-      userClickTimer = setTimeout(() => {
+      userClickTimer = setTimeout(async () => {
         isUserInteracting = false;
         setSyncStatus(true, "Sync: Live");
-      }, 2500);
 
-      console.log(`Zooming to Altitude: ${altitudeMeters.toFixed(2)}m, DeltaTime: ${deltaTimeSeconds.toFixed(1)}s/s`);
+        // Sample where OpenSpace actually ended up and glide the reticle smoothly if clamped by engine bounds
+        if (openspace) {
+          try {
+            let actualDist = null;
+            if (openspace.navigation && openspace.navigation.distanceToFocusBoundingSphere) {
+              actualDist = await openspace.navigation.distanceToFocusBoundingSphere();
+            }
+            const actualDt = await openspace.time.deltaTime();
+            if (typeof actualDist === 'number' && typeof actualDt === 'number') {
+              const safeDist = Math.max(1e-6, actualDist);
+              lastKnownDistanceMeters = safeDist;
+              const actualScale = distanceToSpatialScale(safeDist, horizontalFovDeg);
+              const settledLogX = Math.max(minLogX, Math.min(maxLogX, Math.log10(Math.max(actualScale, Math.pow(10, minLogX)))));
+              const settledLogY = Math.max(minLogY, Math.min(maxLogY, Math.log10(Math.max(Math.abs(actualDt), Math.pow(10, minLogY)))));
+              glideReticleTo(settledLogX, settledLogY, 450);
+            }
+          } catch (e) { /* ignore */ }
+        }
+      }, 2200);
+
+      console.log(`Zooming to Distance: ${targetDistanceMeters.toExponential(2)}m (FoV ${horizontalFovDeg.toFixed(1)}°), DeltaTime: ${deltaTimeSeconds.toFixed(1)}s/s`);
 
       if (openspace) {
         try {
           await openspace.time.setDeltaTime(deltaTimeSeconds);
           if (openspace.navigation && openspace.navigation.zoomToDistance) {
-            await openspace.navigation.zoomToDistance(altitudeMeters);
+            await openspace.navigation.zoomToDistance(targetDistanceMeters);
           }
           return;
         } catch (err) {
@@ -547,7 +714,7 @@
       }
 
       if (nativeSocket && nativeSocket.readyState === WebSocket.OPEN) {
-        const luaScript = `openspace.time.setDeltaTime(${deltaTimeSeconds}); openspace.navigation.zoomToDistance(${altitudeMeters});`;
+        const luaScript = `openspace.time.setDeltaTime(${deltaTimeSeconds}); openspace.navigation.zoomToDistance(${targetDistanceMeters});`;
         const payload = {
           topic: 0,
           type: "luascript",
@@ -558,9 +725,9 @@
     }
 
     // --- Chart Range Definitions (Log10 scale) ---
-    // Spatial: 10^-6 m (1 µm) to 10^8 m (100,000 km)
+    // Spatial: 10^-6 m (1 µm) to 10^9 m (1,000,000 km = 1M km)
     // Temporal: 10^0 s (1 sec) to 10^10 s (~317 yrs / Century), increasing bottom-to-top
-    const minLogX = -6, maxLogX = 8;
+    const minLogX = -6, maxLogX = 9;
     const minLogY = 0, maxLogY = 10;
 
     const categoryStyles = {
@@ -763,8 +930,11 @@
       }
     ];
 
-    // Default active reticle: ~500 km altitude (5.7), ~5.5 hrs/s (4.3)
-    let activeState = { logX: 5.7, logY: 4.3 };
+    // Default active reticle: ~500 km spatial scale (5.7), ~5.5 hrs/s (4.3)
+    let activeState = {
+      logX: Math.log10(distanceToSpatialScale(lastKnownDistanceMeters, horizontalFovDeg)),
+      logY: 4.3
+    };
 
     const canvas = document.getElementById('chart');
     const ctx = canvas.getContext('2d');
@@ -808,6 +978,7 @@
     }
 
     function formatDistance(meters) {
+      if (meters >= 1e9) return (meters / 1e9).toFixed(1) + "M km";
       if (meters >= 1e6) return (meters / 1e6).toFixed(meters >= 1e7 ? 0 : 1) + "k km";
       if (meters >= 1e3) return (meters / 1e3).toFixed(meters >= 1e4 ? 0 : 1) + " km";
       if (meters >= 1) return meters.toFixed(meters >= 10 ? 0 : 1) + " m";
@@ -832,7 +1003,8 @@
         "5": "100 km",
         "6": "1k km",
         "7": "10k km",
-        "8": "100k km"
+        "8": "100k km",
+        "9": "1M km"
       };
       return labels[String(logX)] || `10^${logX} m`;
     }
@@ -928,11 +1100,6 @@
       const plotTop = padding.top;
       const plotBottom = canvas.height - padding.bottom;
 
-      // Subtle shading for sub-1m zone (inspection only, OpenSpace stops at 1m)
-      const px1m = logXToPixel(MIN_OPENSPACE_ALT_LOG);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.018)';
-      ctx.fillRect(plotLeft, plotTop, px1m - plotLeft, plotBottom - plotTop);
-
       // Grid lines
       ctx.strokeStyle = '#1c212b';
       ctx.lineWidth = 1;
@@ -948,7 +1115,7 @@
         ctx.lineTo(px, plotBottom);
         ctx.stroke();
 
-        if (canvas.width > 760 || x % 2 === 0) {
+        if (canvas.width > 860 || x % 2 === 0) {
           ctx.fillText(formatAxisDistance(x), px, plotBottom + 18);
         }
       }
@@ -1002,22 +1169,7 @@
         ctx.restore();
       });
 
-      // --- Spatial Reference Lines (1 m OpenSpace Floor & 1 Earth Radius) ---
-      ctx.save();
-      ctx.strokeStyle = 'rgba(242, 199, 68, 0.65)';
-      ctx.lineWidth = 1.3;
-      ctx.setLineDash([5, 4]);
-      ctx.beginPath();
-      ctx.moveTo(px1m, plotTop);
-      ctx.lineTo(px1m, plotBottom);
-      ctx.stroke();
-
-      ctx.fillStyle = '#e3b341';
-      ctx.font = '600 10.5px sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText('1 m (OpenSpace Min)', px1m + 6, plotTop + 14);
-      ctx.restore();
-
+      // --- Spatial Reference Line: 1 Earth Radius (6,371 km) ---
       const px1Re = logXToPixel(Math.log10(6371000));
       ctx.save();
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
@@ -1058,7 +1210,7 @@
       ctx.fillStyle = '#c9d1d9';
       ctx.font = '13px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText("Horizontal Space Length Scale / OpenSpace Altitude", (plotLeft + plotRight) / 2, canvas.height - 12);
+      ctx.fillText("Horizontal Space Length Scale  [S = 2d·tan(FoV/2)]", (plotLeft + plotRight) / 2, canvas.height - 12);
 
       ctx.save();
       ctx.translate(18, (plotTop + plotBottom) / 2);
@@ -1066,11 +1218,28 @@
       ctx.fillText("Temporal Scale (Delta Time Rate)", 0, 0);
       ctx.restore();
 
-      // --- Active OpenSpace Reticle ---
+      // --- Active OpenSpace Reticle + FoV Framing Bracket ---
       const activePx = logXToPixel(activeState.logX);
       const activePy = logYToPixel(activeState.logY);
+      const reticleColor = isUserInteracting ? '#e3b341' : '#58a6ff';
 
-      ctx.strokeStyle = isUserInteracting ? '#e3b341' : '#58a6ff';
+      // Horizontal FoV span bracket: shows full viewport scale (S) vs half-frame (0.5*S)
+      const leftSpanPx = Math.max(plotLeft, logXToPixel(activeState.logX - Math.log10(2)));
+      const rightSpanPx = Math.min(plotRight, activePx);
+
+      ctx.save();
+      ctx.strokeStyle = isUserInteracting ? 'rgba(227, 179, 65, 0.55)' : 'rgba(88, 166, 255, 0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(leftSpanPx, activePy);
+      ctx.lineTo(rightSpanPx, activePy);
+      // Left end-tick for 0.5*S sub-scale
+      ctx.moveTo(leftSpanPx, activePy - 4);
+      ctx.lineTo(leftSpanPx, activePy + 4);
+      ctx.stroke();
+
+      // Outer & inner reticle circles
+      ctx.strokeStyle = reticleColor;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(activePx, activePy, 8, 0, Math.PI * 2);
@@ -1080,6 +1249,7 @@
       ctx.beginPath();
       ctx.arc(activePx, activePy, 4, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
 
     // --- Hover Readout Bar Update ---
@@ -1099,9 +1269,12 @@
       if (x >= plotLeft && x <= plotRight && y >= plotTop && y <= plotBottom) {
         const logX = pixelToLogX(x);
         const logY = pixelToLogY(y);
+        const scaleMeters = Math.pow(10, logX);
+        const distMeters = spatialScaleToDistance(scaleMeters, horizontalFovDeg);
 
-        const clampedNote = logX < MIN_OPENSPACE_ALT_LOG ? ' <span style="color:#e3b341;">(clamps to 1 m)</span>' : '';
-        coordsEl.innerHTML = `<strong>Scale:</strong> ${formatDistance(Math.pow(10, logX))}${clampedNote}<br/><strong>Rate:</strong> ${formatTime(Math.pow(10, logY))}`;
+        coordsEl.innerHTML =
+          `<strong>Scale (S):</strong> ${formatDistance(scaleMeters)} <span style="color:#6e7681;">(d ≈ ${formatDistance(distMeters)} @ ${Math.round(horizontalFovDeg)}°)</span><br/>` +
+          `<strong>Rate:</strong> ${formatTime(Math.pow(10, logY))}`;
 
         const matches = phenomena.filter(item =>
           visibleCategories[item.category] && isPointInOval(logX, logY, item)
@@ -1127,7 +1300,7 @@
       hoveredItemsEl.innerHTML = `<span class="placeholder-text">No phenomena under cursor</span>`;
     });
 
-    // --- Click to Command OpenSpace (Clamped at 1 m minimum altitude) ---
+    // --- Click to Command OpenSpace (Unclamped; reticle slides back to settled position) ---
     canvas.addEventListener('click', (e) => {
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
@@ -1139,19 +1312,50 @@
       const plotBottom = canvas.height - padding.bottom;
 
       if (x >= plotLeft && x <= plotRight && y >= plotTop && y <= plotBottom) {
-        const rawLogX = pixelToLogX(x);
-        const logY = Math.max(minLogY, Math.min(maxLogY, pixelToLogY(y)));
+        if (glideAnimFrame) cancelAnimationFrame(glideAnimFrame);
 
-        // Naturally stop OpenSpace reticle & zoom at the 1 m boundary
-        const clampedLogX = Math.max(MIN_OPENSPACE_ALT_LOG, Math.min(maxLogX, rawLogX));
+        const clickedLogX = Math.max(minLogX, Math.min(maxLogX, pixelToLogX(x)));
+        const clickedLogY = Math.max(minLogY, Math.min(maxLogY, pixelToLogY(y)));
 
-        activeState = { logX: clampedLogX, logY };
+        activeState = { logX: clickedLogX, logY: clickedLogY };
         drawChart();
 
-        const targetAltitudeMeters = Math.pow(10, clampedLogX);
-        const targetDeltaTimeSeconds = Math.pow(10, logY);
+        const targetScaleMeters = Math.pow(10, clickedLogX);
+        const targetDistanceMeters = spatialScaleToDistance(targetScaleMeters, horizontalFovDeg);
+        const targetDeltaTimeSeconds = Math.pow(10, clickedLogY);
 
-        executeOpenSpaceCommands(targetAltitudeMeters, targetDeltaTimeSeconds);
+        lastKnownDistanceMeters = targetDistanceMeters;
+        executeOpenSpaceCommands(targetDistanceMeters, targetDeltaTimeSeconds);
+      }
+    });
+
+    // --- FoV Slider & Auto Toggle Events ---
+    document.getElementById('fov-slider').addEventListener('input', (e) => {
+      const newFov = parseFloat(e.target.value);
+      autoSyncFov = false;
+      updateFovAutoButton();
+      setHorizontalFovUI(newFov);
+
+      // Re-project reticle position for current camera distance under the new FoV
+      const updatedScale = distanceToSpatialScale(lastKnownDistanceMeters, horizontalFovDeg);
+      const updatedLogX = Math.max(minLogX, Math.min(maxLogX, Math.log10(Math.max(updatedScale, Math.pow(10, minLogX)))));
+      activeState = { logX: updatedLogX, logY: activeState.logY };
+      drawChart();
+
+      pushHorizontalFovToOpenSpace(horizontalFovDeg);
+    });
+
+    document.getElementById('fov-auto-btn').addEventListener('click', async () => {
+      autoSyncFov = !autoSyncFov;
+      updateFovAutoButton();
+      if (autoSyncFov && isConnected) {
+        const liveFov = await fetchOpenSpaceHorizontalFov();
+        if (typeof liveFov === 'number') {
+          setHorizontalFovUI(liveFov);
+          const updatedScale = distanceToSpatialScale(lastKnownDistanceMeters, horizontalFovDeg);
+          activeState.logX = Math.max(minLogX, Math.min(maxLogX, Math.log10(Math.max(updatedScale, Math.pow(10, minLogX)))));
+          drawChart();
+        }
       }
     });
 
