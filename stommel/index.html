@@ -72,18 +72,32 @@
       color: #56d364;
     }
 
-    /* --- Control & Readout Deck --- */
+    /* --- Main Chart Canvas Area --- */
+    #container {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+    canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+
+    /* --- Bottom Control & Readout Deck (Fixed layout so chart never jumps) --- */
     #control-deck {
       background: #12161f;
-      border-bottom: 1px solid #30363d;
-      padding: 8px 20px;
+      border-top: 1px solid #30363d;
+      padding: 10px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .deck-top-row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      flex-shrink: 0;
-      min-height: 46px;
+      gap: 10px;
     }
     .legend-group {
       display: flex;
@@ -127,17 +141,18 @@
 
     /* --- Hover Readout Box --- */
     #readout-panel {
-      flex: 1;
-      min-width: 260px;
+      width: 100%;
+      min-height: 54px;
+      max-height: 54px;
       background: #0d1117;
       border: 1px solid #262c36;
       border-radius: 6px;
-      padding: 5px 12px;
+      padding: 6px 12px;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 12px;
       font-size: 0.8rem;
-      overflow: hidden;
+      overflow-y: auto;
     }
     #cursor-coords {
       color: #8b949e;
@@ -145,6 +160,8 @@
       font-variant-numeric: tabular-nums;
       border-right: 1px solid #30363d;
       padding-right: 12px;
+      padding-top: 2px;
+      flex-shrink: 0;
     }
     #cursor-coords strong {
       color: #c9d1d9;
@@ -155,12 +172,11 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 6px;
-      min-height: 20px;
     }
     .phenom-pill {
       padding: 2px 8px;
       border-radius: 4px;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       font-weight: 500;
       border: 1px solid transparent;
       white-space: nowrap;
@@ -169,6 +185,7 @@
       color: #6e7681;
       font-style: italic;
       font-size: 0.76rem;
+      padding-top: 2px;
     }
 
     /* --- Reference Figure Button --- */
@@ -191,9 +208,6 @@
       background: #292f38;
       border-color: #58a6ff;
     }
-
-    #container { flex: 1; position: relative; width: 100%; overflow: hidden; }
-    canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
   </style>
 </head>
 <body>
@@ -205,28 +219,41 @@
         <span class="pulse-dot"></span>
         <span id="sync-text">Sync: Idle</span>
       </div>
-      <div id="status-badge">Connecting to OpenSpace (Port 4682)...</div>
+      <div id="status-badge">Connecting to OpenSpace (Port 4680)...</div>
     </div>
   </header>
 
+  <div id="container">
+    <canvas id="chart"></canvas>
+  </div>
+
   <div id="control-deck">
-    <div class="legend-group" id="category-toggles">
-      <button class="toggle-btn" data-cat="biological">
-        <span class="swatch" style="background: #56d364;"></span>
-        Biological
-      </button>
-      <button class="toggle-btn" data-cat="physical">
-        <span class="swatch" style="background: #6cb6ff;"></span>
-        Physical
-      </button>
-      <button class="toggle-btn" data-cat="coupled">
-        <span class="swatch" style="background: #b8e986;"></span>
-        Coupled Physico-Chem &amp; Bio
-      </button>
-      <button class="toggle-btn" data-cat="models">
-        <span class="swatch dashed"></span>
-        Models (1–9)
-      </button>
+    <div class="deck-top-row">
+      <div class="legend-group" id="category-toggles">
+        <button class="toggle-btn" data-cat="biological">
+          <span class="swatch" style="background: #56d364;"></span>
+          Biological
+        </button>
+        <button class="toggle-btn" data-cat="physical">
+          <span class="swatch" style="background: #6cb6ff;"></span>
+          Physical
+        </button>
+        <button class="toggle-btn" data-cat="coupled">
+          <span class="swatch" style="background: #b8e986;"></span>
+          Coupled Physico-Chem &amp; Bio
+        </button>
+        <button class="toggle-btn" data-cat="models">
+          <span class="swatch dashed"></span>
+          Models (1–9)
+        </button>
+      </div>
+
+      <a href="./stommel-figure.png" target="_blank" rel="noopener noreferrer" class="ref-btn" title="Open original reference figure in a new tab">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z"/>
+        </svg>
+        Reference Figure
+      </a>
     </div>
 
     <div id="readout-panel">
@@ -235,21 +262,11 @@
         <span class="placeholder-text">No phenomena under cursor</span>
       </div>
     </div>
-
-    <a href="./stommel-figure.png" target="_blank" rel="noopener noreferrer" class="ref-btn" title="Open original reference figure in a new tab">
-      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
-        <path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z"/>
-      </svg>
-      Reference Figure
-    </a>
-  </div>
-
-  <div id="container">
-    <canvas id="chart"></canvas>
   </div>
 
   <script>
     // --- Engine & Sync State ---
+    const OPENSPACE_PORT = 4680;
     let openspace = null;
     let nativeSocket = null;
     let isConnected = false;
@@ -340,13 +357,13 @@
     function initOpenSpaceConnection() {
       if (typeof window.openspaceApi === 'function') {
         try {
-          console.log("Initializing via openspaceApi library...");
-          const api = window.openspaceApi('localhost', 4682);
+          console.log(`Initializing via openspaceApi library on port ${OPENSPACE_PORT}...`);
+          const api = window.openspaceApi('localhost', OPENSPACE_PORT);
 
           api.onConnect(async () => {
             try {
               openspace = await api.library();
-              updateStatus(true, 'Connected to OpenSpace (Port 4682 - API)');
+              updateStatus(true, `Connected to OpenSpace (Port ${OPENSPACE_PORT} - API)`);
             } catch (err) {
               console.error("API handshake error, falling back to native WS:", err);
               initNativeWebSocket();
@@ -368,13 +385,13 @@
     }
 
     function initNativeWebSocket() {
-      console.log("Initializing native WebSocket driver on ws://localhost:4682/...");
+      console.log(`Initializing native WebSocket driver on ws://localhost:${OPENSPACE_PORT}/...`);
       
       try {
-        nativeSocket = new WebSocket('ws://localhost:4682/');
+        nativeSocket = new WebSocket(`ws://localhost:${OPENSPACE_PORT}/`);
 
         nativeSocket.onopen = () => {
-          updateStatus(true, 'Connected to OpenSpace (Port 4682 - Native WS)');
+          updateStatus(true, `Connected to OpenSpace (Port ${OPENSPACE_PORT} - Native WS)`);
         };
 
         nativeSocket.onclose = () => {
@@ -384,7 +401,7 @@
 
         nativeSocket.onerror = (err) => {
           console.error("WebSocket error:", err);
-          updateStatus(false, 'Connection Error (Port 4682)');
+          updateStatus(false, `Connection Error (Port ${OPENSPACE_PORT})`);
         };
       } catch (err) {
         console.error("Failed to establish WebSocket connection:", err);
@@ -480,7 +497,6 @@
     };
 
     // Ovals mapped in (log10 meters, log10 seconds) coordinates from Fig. 3.4
-    // angleDeg is in data-space degrees (positive = counter-clockwise when y increases upward)
     const phenomena = [
       // --- Biological Processes (Green) ---
       {
@@ -643,7 +659,7 @@
 
     const canvas = document.getElementById('chart');
     const ctx = canvas.getContext('2d');
-    const padding = { top: 36, right: 36, bottom: 58, left: 105 };
+    const padding = { top: 32, right: 32, bottom: 52, left: 105 };
 
     // Wire up category toggle buttons
     document.querySelectorAll('#category-toggles .toggle-btn').forEach(btn => {
@@ -734,7 +750,6 @@
     }
 
     function drawRotatedDataEllipse(item, style) {
-      // Sample perimeter in data space so aspect-ratio scaling and rotation stay mathematically exact
       const steps = 64;
       const rad = (item.angleDeg || 0) * (Math.PI / 180);
       const cosA = Math.cos(rad);
@@ -769,7 +784,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // Draw text label inside the oval
       const labelDataY = item.cy + (item.labelOffsetY || 0);
       const labelPx = logXToPixel(item.cx);
       const labelPy = logYToPixel(labelDataY);
@@ -777,7 +791,6 @@
       ctx.save();
       ctx.translate(labelPx, labelPy);
       if (item.rotateLabel && item.angleDeg) {
-        // Compute screen-space angle of the major axis
         const p1x = logXToPixel(item.cx);
         const p1y = logYToPixel(item.cy);
         const p2x = logXToPixel(item.cx + Math.cos(rad));
@@ -826,7 +839,6 @@
         ctx.lineTo(px, plotBottom);
         ctx.stroke();
 
-        // Show every decade label, or alternate if narrow
         if (canvas.width > 760 || x % 2 === 0) {
           ctx.fillText(formatAxisDistance(x), px, plotBottom + 18);
         }
@@ -882,7 +894,6 @@
       });
 
       // --- Spatial Reference Lines (1 m OpenSpace Floor & 1 Earth Radius) ---
-      // 1 m floor
       ctx.save();
       ctx.strokeStyle = 'rgba(242, 199, 68, 0.65)';
       ctx.lineWidth = 1.3;
@@ -898,7 +909,6 @@
       ctx.fillText('1 m (OpenSpace Min)', px1m + 6, plotTop + 14);
       ctx.restore();
 
-      // 1 R_E (6,371 km)
       const px1Re = logXToPixel(Math.log10(6371000));
       ctx.save();
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
@@ -920,7 +930,6 @@
       ctx.rect(plotLeft, plotTop, plotRight - plotLeft, plotBottom - plotTop);
       ctx.clip();
 
-      // Draw filled biological/physical/coupled ovals first, then dashed model overlays
       const renderOrder = ['coupled', 'biological', 'physical', 'models'];
       renderOrder.forEach(cat => {
         if (!visibleCategories[cat]) return;
@@ -940,7 +949,7 @@
       ctx.fillStyle = '#c9d1d9';
       ctx.font = '13px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText("Horizontal Space Length Scale / OpenSpace Altitude", (plotLeft + plotRight) / 2, canvas.height - 14);
+      ctx.fillText("Horizontal Space Length Scale / OpenSpace Altitude", (plotLeft + plotRight) / 2, canvas.height - 12);
 
       ctx.save();
       ctx.translate(18, (plotTop + plotBottom) / 2);
@@ -983,7 +992,7 @@
         const logY = pixelToLogY(y);
 
         const clampedNote = logX < MIN_OPENSPACE_ALT_LOG ? ' <span style="color:#e3b341;">(clamps to 1 m)</span>' : '';
-        coordsEl.innerHTML = `<strong>Scale:</strong> ${formatDistance(Math.pow(10, logX))}${clampedNote} &nbsp;|&nbsp; <strong>Rate:</strong> ${formatTime(Math.pow(10, logY))}`;
+        coordsEl.innerHTML = `<strong>Scale:</strong> ${formatDistance(Math.pow(10, logX))}${clampedNote}<br/><strong>Rate:</strong> ${formatTime(Math.pow(10, logY))}`;
 
         const matches = phenomena.filter(item =>
           visibleCategories[item.category] && isPointInOval(logX, logY, item)
