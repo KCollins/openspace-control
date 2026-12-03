@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenSpace Spatiotemporal Log-Log Navigator</title>
+  
+  <script src="https://unpkg.com/openspace-api-js@latest/dist/openspace-api.js" 
+          onerror="console.warn('CDN offline or blocked. Falling back to native WebSocket driver.');"></script>
+  
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #0b0e14;
+      color: #e0e6ed;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      padding: 10px 20px;
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    h1 { font-size: 1.05rem; font-weight: 600; color: #58a6ff; }
+    .status-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    #sync-badge {
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 10px;
+      background: #21262d;
+      color: #8b949e;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #30363d;
+    }
+    #sync-badge.active {
+      color: #58a6ff;
+      border-color: #1f6feb;
+    }
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #8b949e;
+    }
+    #sync-badge.active .pulse-dot {
+      background: #58a6ff;
+      box-shadow: 0 0 6px #58a6ff;
+    }
+    #status-badge {
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 12px;
+      background: #3d1a1a;
+      color: #ff7b72;
+      transition: all 0.3s ease;
+    }
+    #status-badge.connected {
+      background: #123d1c;
+      color: #56d364;
+    }
+
+    /* --- Control & Readout Deck --- */
+    #control-deck {
+      background: #12161f;
+      border-bottom: 1px solid #30363d;
+      padding: 8px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      min-height: 46px;
+    }
+    .legend-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 14px;
+      border: 1px solid #30363d;
+      background: #161b22;
+      color: #c9d1d9;
+      font-size: 0.78rem;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+    .toggle-btn:hover {
+      border-color: #58a6ff;
+    }
+    .toggle-btn.inactive {
+      opacity: 0.4;
+      background: #0d1117;
+      text-decoration: line-through;
+    }
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .swatch.dashed {
+      background: transparent;
+      border: 1.5px dashed #a3adb8;
+    }
+
+    /* --- Hover Readout Box --- */
+    #readout-panel {
+      flex: 1;
+      min-width: 260px;
+      background: #0d1117;
+      border: 1px solid #262c36;
+      border-radius: 6px;
+      padding: 5px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.8rem;
+      overflow: hidden;
+    }
+    #cursor-coords {
+      color: #8b949e;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      border-right: 1px solid #30363d;
+      padding-right: 12px;
+    }
+    #cursor-coords strong {
+      color: #c9d1d9;
+      font-weight: 600;
+    }
+    #hovered-items {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-height: 20px;
+    }
+    .phenom-pill {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.76rem;
+      font-weight: 500;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .placeholder-text {
+      color: #6e7681;
+      font-style: italic;
+      font-size: 0.76rem;
+    }
+
+    /* --- Reference Figure Button --- */
+    .ref-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 6px;
+      background: #21262d;
+      color: #58a6ff;
+      border: 1px solid #30363d;
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .ref-btn:hover {
+      background: #292f38;
+      border-color: #58a6ff;
+    }
+
+    #container { flex: 1; position: relative; width: 100%; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>OpenSpace Stommel Diagram Navigator</h1>
+    <div class="status-container">
+      <div id="sync-badge">
+        <span class="pulse-dot"></span>
+        <span id="sync-text">Sync: Idle</span>
+      </div>
+      <div id="status-badge">Connecting to OpenSpace (Port 4682)...</div>
+    </div>
+  </header>
+
+  <div id="control-deck">
+    <div class="legend-group" id="category-toggles">
+      <button class="toggle-btn" data-cat="biological">
+        <span class="swatch" style="background: #56d364;"></span>
+        Biological
+      </button>
+      <button class="toggle-btn" data-cat="physical">
+        <span class="swatch" style="background: #6cb6ff;"></span>
+        Physical
+      </button>
+      <button class="toggle-btn" data-cat="coupled">
+        <span class="swatch" style="background: #b8e986;"></span>
+        Coupled Physico-Chem &amp; Bio
+      </button>
+      <button class="toggle-btn" data-cat="models">
+        <span class="swatch dashed"></span>
+        Models (1–9)
+      </button>
+    </div>
+
+    <div id="readout-panel">
+      <div id="cursor-coords">Hover chart to inspect</div>
+      <div id="hovered-items">
+        <span class="placeholder-text">No phenomena under cursor</span>
+      </div>
+    </div>
+
+    <a href="./stommel-figure.png" target="_blank" rel="noopener noreferrer" class="ref-btn" title="Open original reference figure in a new tab">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+        <path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z"/>
+      </svg>
+      Reference Figure
+    </a>
+  </div>
+
+  <div id="container">
+    <canvas id="chart"></canvas>
+  </div>
+
+  <script>
+    // --- Engine & Sync State ---
+    let openspace = null;
+    let nativeSocket = null;
+    let isConnected = false;
+
+    let syncInterval = null;
+    let userClickTimer = null;
+    let isUserInteracting = false;
+
+    // OpenSpace operational floor: 1 meter (log10 = 0)
+    const MIN_OPENSPACE_ALT_LOG = 0;
+
+    function updateStatus(connected, message) {
+      isConnected = connected;
+      const badge = document.getElementById('status-badge');
+      badge.textContent = message;
+      if (connected) {
+        badge.classList.add('connected');
+        startReverseSync();
+      } else {
+        badge.classList.remove('connected');
+        stopReverseSync();
+      }
+    }
+
+    function setSyncStatus(active, text) {
+      const syncBadge = document.getElementById('sync-badge');
+      const syncText = document.getElementById('sync-text');
+      syncText.textContent = text;
+      if (active) {
+        syncBadge.classList.add('active');
+      } else {
+        syncBadge.classList.remove('active');
+      }
+    }
+
+    // --- Reverse Sync Loop ---
+    function startReverseSync() {
+      if (syncInterval) clearInterval(syncInterval);
+
+      setSyncStatus(true, "Sync: Live");
+
+      syncInterval = setInterval(async () => {
+        if (!isConnected || isUserInteracting) return;
+
+        if (openspace) {
+          try {
+            let surfaceAltitude = null;
+
+            if (openspace.navigation.distanceToFocusBoundingSphere) {
+              surfaceAltitude = await openspace.navigation.distanceToFocusBoundingSphere();
+            }
+
+            const deltaTime = await openspace.time.deltaTime();
+
+            if (typeof surfaceAltitude === 'number' && typeof deltaTime === 'number') {
+              const safeAltitude = Math.max(1, surfaceAltitude);
+              updateChartStateFromOpenSpace(safeAltitude, Math.abs(deltaTime));
+            }
+          } catch (e) {
+            // Ignore minor timing gap during camera transition
+          }
+        }
+      }, 150);
+    }
+
+    function stopReverseSync() {
+      if (syncInterval) {
+        clearInterval(syncInterval);
+        syncInterval = null;
+      }
+      setSyncStatus(false, "Sync: Offline");
+    }
+
+    function updateChartStateFromOpenSpace(altitudeMeters, deltaTimeSeconds) {
+      let logX = Math.log10(Math.max(altitudeMeters, 1));
+      logX = Math.max(MIN_OPENSPACE_ALT_LOG, Math.min(maxLogX, logX));
+
+      let logY = Math.log10(Math.max(deltaTimeSeconds, 1));
+      logY = Math.max(minLogY, Math.min(maxLogY, logY));
+
+      if (Math.abs(activeState.logX - logX) > 0.01 || Math.abs(activeState.logY - logY) > 0.01) {
+        activeState = { logX, logY };
+        drawChart();
+      }
+    }
+
+    // --- Connection Setup ---
+    function initOpenSpaceConnection() {
+      if (typeof window.openspaceApi === 'function') {
+        try {
+          console.log("Initializing via openspaceApi library...");
+          const api = window.openspaceApi('localhost', 4682);
+
+          api.onConnect(async () => {
+            try {
+              openspace = await api.library();
+              updateStatus(true, 'Connected to OpenSpace (Port 4682 - API)');
+            } catch (err) {
+              console.error("API handshake error, falling back to native WS:", err);
+              initNativeWebSocket();
+            }
+          });
+
+          api.onDisconnect(() => {
+            updateStatus(false, 'Disconnected from OpenSpace');
+          });
+
+          api.connect();
+          return;
+        } catch (e) {
+          console.warn("Library connection failed, falling back to native WebSocket:", e);
+        }
+      }
+
+      initNativeWebSocket();
+    }
+
+    function initNativeWebSocket() {
+      console.log("Initializing native WebSocket driver on ws://localhost:4682/...");
+      
+      try {
+        nativeSocket = new WebSocket('ws://localhost:4682/');
+
+        nativeSocket.onopen = () => {
+          updateStatus(true, 'Connected to OpenSpace (Port 4682 - Native WS)');
+        };
+
+        nativeSocket.onclose = () => {
+          updateStatus(false, 'Disconnected (Retrying in 3s...)');
+          setTimeout(initNativeWebSocket, 3000);
+        };
+
+        nativeSocket.onerror = (err) => {
+          console.error("WebSocket error:", err);
+          updateStatus(false, 'Connection Error (Port 4682)');
+        };
+      } catch (err) {
+        console.error("Failed to establish WebSocket connection:", err);
+      }
+    }
+
+    async function executeOpenSpaceCommands(altitudeMeters, deltaTimeSeconds) {
+      if (!isConnected) {
+        console.warn("Cannot send command: OpenSpace is not connected.");
+        return;
+      }
+
+      isUserInteracting = true;
+      setSyncStatus(true, "Sync: Command Active");
+
+      if (userClickTimer) clearTimeout(userClickTimer);
+      userClickTimer = setTimeout(() => {
+        isUserInteracting = false;
+        setSyncStatus(true, "Sync: Live");
+      }, 2500);
+
+      console.log(`Zooming to Altitude: ${altitudeMeters.toFixed(2)}m, DeltaTime: ${deltaTimeSeconds.toFixed(1)}s/s`);
+
+      if (openspace) {
+        try {
+          await openspace.time.setDeltaTime(deltaTimeSeconds);
+          if (openspace.navigation && openspace.navigation.zoomToDistance) {
+            await openspace.navigation.zoomToDistance(altitudeMeters);
+          }
+          return;
+        } catch (err) {
+          console.error("Error sending via API library:", err);
+        }
+      }
+
+      if (nativeSocket && nativeSocket.readyState === WebSocket.OPEN) {
+        const luaScript = `openspace.time.setDeltaTime(${deltaTimeSeconds}); openspace.navigation.zoomToDistance(${altitudeMeters});`;
+        const payload = {
+          topic: 0,
+          type: "luascript",
+          payload: { script: luaScript }
+        };
+        nativeSocket.send(JSON.stringify(payload));
+      }
+    }
+
+    // --- Chart Range Definitions (Log10 scale) ---
+    // Spatial: 10^-6 m (1 µm) to 10^8 m (100,000 km)
+    // Temporal: 10^0 s (1 sec) to 10^10 s (~317 yrs / Century), increasing bottom-to-top
+    const minLogX = -6, maxLogX = 8;
+    const minLogY = 0, maxLogY = 10;
+
+    const categoryStyles = {
+      biological: {
+        label: "Biological processes",
+        fill: "rgba(86, 211, 100, 0.16)",
+        stroke: "#56d364",
+        text: "#7ee787",
+        pillBg: "rgba(86, 211, 100, 0.15)",
+        dashed: false
+      },
+      physical: {
+        label: "Physical processes",
+        fill: "rgba(108, 182, 255, 0.16)",
+        stroke: "#6cb6ff",
+        text: "#96d0ff",
+        pillBg: "rgba(108, 182, 255, 0.15)",
+        dashed: false
+      },
+      coupled: {
+        label: "Coupled physico-chemical & biological",
+        fill: "rgba(184, 233, 134, 0.16)",
+        stroke: "#b8e986",
+        text: "#d2f5a8",
+        pillBg: "rgba(184, 233, 134, 0.15)",
+        dashed: false
+      },
+      models: {
+        label: "BioGeoSCAPES Models",
+        fill: "rgba(177, 186, 196, 0.05)",
+        stroke: "#9da7b3",
+        text: "#c9d1d9",
+        pillBg: "rgba(177, 186, 196, 0.14)",
+        dashed: true
+      }
+    };
+
+    const visibleCategories = {
+      biological: true,
+      physical: true,
+      coupled: true,
+      models: true
+    };
+
+    // Ovals mapped in (log10 meters, log10 seconds) coordinates from Fig. 3.4
+    // angleDeg is in data-space degrees (positive = counter-clockwise when y increases upward)
+    const phenomena = [
+      // --- Biological Processes (Green) ---
+      {
+        name: "Carbon & nutrient transport",
+        category: "biological",
+        cx: -5.2, cy: 0.35, rx: 0.9, ry: 0.95, angleDeg: -12,
+        lines: ["Carbon &", "nutrient", "transport"]
+      },
+      {
+        name: "Gene & protein expression",
+        category: "biological",
+        cx: -4.75, cy: 1.75, rx: 1.05, ry: 1.25, angleDeg: -10,
+        lines: ["Gene & protein", "expression"]
+      },
+      {
+        name: "Microbial growth & metabolism",
+        category: "biological",
+        cx: -4.2, cy: 3.15, rx: 1.65, ry: 0.85, angleDeg: 0,
+        lines: ["Microbial growth", "& metabolism"]
+      },
+      {
+        name: "Population & food web dynamics",
+        category: "biological",
+        cx: 1.85, cy: 5.75, rx: 2.35, ry: 2.15, angleDeg: -12,
+        lines: ["Population & food web", "dynamics"]
+      },
+      {
+        name: "Physical/ecological interaction among benthic species",
+        category: "biological",
+        cx: -0.65, cy: 8.15, rx: 1.35, ry: 0.65, angleDeg: 0,
+        lines: ["Physical/ecological", "interaction among", "benthic species"],
+        labelOffsetY: 0
+      },
+
+      // --- Physical Processes (Blue) ---
+      {
+        name: "Diffusion boundary layers",
+        category: "physical",
+        cx: -3.15, cy: 0.9, rx: 1.4, ry: 0.95, angleDeg: 0,
+        lines: ["Diffusion", "boundary layers"]
+      },
+      {
+        name: "Benthic boundary layers",
+        category: "physical",
+        cx: -1.65, cy: 1.75, rx: 1.15, ry: 0.72, angleDeg: 0,
+        lines: ["Benthic", "boundary layers"]
+      },
+      {
+        name: "Habitat-scale hydrodynamics",
+        category: "physical",
+        cx: -0.65, cy: 3.45, rx: 1.35, ry: 0.72, angleDeg: 0,
+        lines: ["Habitat-scale", "hydrodynamics"]
+      },
+      {
+        name: "Submesoscale eddies",
+        category: "physical",
+        cx: 1.65, cy: 4.1, rx: 1.15, ry: 0.75, angleDeg: 0,
+        lines: ["Submesoscale", "eddies"]
+      },
+      {
+        name: "Mesoscale eddies",
+        category: "physical",
+        cx: 3.45, cy: 4.5, rx: 1.45, ry: 1.0, angleDeg: 0,
+        lines: ["Mesoscale", "eddies"]
+      },
+      {
+        name: "Upwelling",
+        category: "physical",
+        cx: 2.35, cy: 7.35, rx: 0.95, ry: 0.78, angleDeg: 0,
+        lines: ["Upwelling"]
+      },
+
+      // --- Coupled Physico-Chemical & Biological Processes (Lime Green) ---
+      {
+        name: "Biological pump",
+        category: "coupled",
+        cx: 3.1, cy: 5.95, rx: 1.65, ry: 1.15, angleDeg: 35,
+        lines: ["Biological pump"],
+        rotateLabel: true
+      },
+      {
+        name: "Biogeochemical cycles",
+        category: "coupled",
+        cx: 5.35, cy: 6.1, rx: 1.0, ry: 1.45, angleDeg: 0,
+        lines: ["Biogeochemical", "cycles"]
+      },
+      {
+        name: "Eutrophication and other pollutants",
+        category: "coupled",
+        cx: 3.35, cy: 8.65, rx: 0.88, ry: 0.85, angleDeg: 0,
+        lines: ["Eutrophication", "and other", "pollutants"]
+      },
+      {
+        name: "Ocean warming and acidification",
+        category: "coupled",
+        cx: 5.45, cy: 9.45, rx: 1.05, ry: 0.65, angleDeg: 0,
+        lines: ["Ocean warming", "and acidification"]
+      },
+
+      // --- Models (Dashed Gray, 1-9) ---
+      {
+        name: "Models 1 & 2: Proteome allocation",
+        category: "models",
+        cx: -4.75, cy: 1.75, rx: 1.15, ry: 1.35, angleDeg: -10,
+        lines: ["1, 2: Proteome", "allocation"],
+        labelOffsetY: -0.65
+      },
+      {
+        name: "Model 3: FBA models",
+        category: "models",
+        cx: -4.5, cy: 2.35, rx: 0.95, ry: 0.75, angleDeg: 0,
+        lines: ["3: FBA models"],
+        labelOffsetY: 0.25
+      },
+      {
+        name: "Model 4: Picophytoplankton pop.",
+        category: "models",
+        cx: -4.45, cy: 3.35, rx: 1.25, ry: 1.45, angleDeg: 0,
+        lines: ["4: Picophyto-", "plankton pop."],
+        labelOffsetY: 0.65
+      },
+      {
+        name: "Model 5: Microbial / microfluidics",
+        category: "models",
+        cx: -2.05, cy: 3.1, rx: 1.35, ry: 1.85, angleDeg: -15,
+        lines: ["5: Microbial /", "microfluidics"]
+      },
+      {
+        name: "Model 6: High-res physical",
+        category: "models",
+        cx: 0.35, cy: 3.25, rx: 1.75, ry: 1.55, angleDeg: -10,
+        lines: ["6: High-res", "physical"],
+        labelOffsetY: -0.65
+      },
+      {
+        name: "Model 7: Individual-based pop.",
+        category: "models",
+        cx: 3.35, cy: 4.55, rx: 2.35, ry: 2.85, angleDeg: -12,
+        lines: ["7: Individual-", "based pop."],
+        labelOffsetY: -1.85
+      },
+      {
+        name: "Model 8: Regional models",
+        category: "models",
+        cx: 3.05, cy: 5.55, rx: 1.65, ry: 2.95, angleDeg: -10,
+        lines: ["8: Regional", "models"],
+        labelOffsetY: -2.1
+      },
+      {
+        name: "Model 9: Earth System models",
+        category: "models",
+        cx: 5.2, cy: 6.15, rx: 1.05, ry: 2.85, angleDeg: 0,
+        lines: ["9: Earth System", "models"],
+        labelOffsetY: -2.05
+      }
+    ];
+
+    // Default active reticle: ~500 km altitude (5.7), ~5.5 hrs/s (4.3)
+    let activeState = { logX: 5.7, logY: 4.3 };
+
+    const canvas = document.getElementById('chart');
+    const ctx = canvas.getContext('2d');
+    const padding = { top: 36, right: 36, bottom: 58, left: 105 };
+
+    // Wire up category toggle buttons
+    document.querySelectorAll('#category-toggles .toggle-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const cat = btn.dataset.cat;
+        visibleCategories[cat] = !visibleCategories[cat];
+        btn.classList.toggle('inactive', !visibleCategories[cat]);
+        drawChart();
+      });
+    });
+
+    function resizeCanvas() {
+      canvas.width = canvas.parentElement.clientWidth;
+      canvas.height = canvas.parentElement.clientHeight;
+      drawChart();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function logXToPixel(logX) {
+      const plotWidth = canvas.width - padding.left - padding.right;
+      return padding.left + ((logX - minLogX) / (maxLogX - minLogX)) * plotWidth;
+    }
+
+    function logYToPixel(logY) {
+      const plotHeight = canvas.height - padding.top - padding.bottom;
+      return canvas.height - padding.bottom - ((logY - minLogY) / (maxLogY - minLogY)) * plotHeight;
+    }
+
+    function pixelToLogX(px) {
+      const plotWidth = canvas.width - padding.left - padding.right;
+      return minLogX + ((px - padding.left) / plotWidth) * (maxLogX - minLogX);
+    }
+
+    function pixelToLogY(py) {
+      const plotHeight = canvas.height - padding.top - padding.bottom;
+      return minLogY + ((canvas.height - padding.bottom - py) / plotHeight) * (maxLogY - minLogY);
+    }
+
+    function formatDistance(meters) {
+      if (meters >= 1e6) return (meters / 1e6).toFixed(meters >= 1e7 ? 0 : 1) + "k km";
+      if (meters >= 1e3) return (meters / 1e3).toFixed(meters >= 1e4 ? 0 : 1) + " km";
+      if (meters >= 1) return meters.toFixed(meters >= 10 ? 0 : 1) + " m";
+      if (meters >= 1e-2) return (meters * 100).toFixed(0) + " cm";
+      if (meters >= 1e-3) return (meters * 1e3).toFixed(0) + " mm";
+      return (meters * 1e6).toFixed(0) + " µm";
+    }
+
+    function formatAxisDistance(logX) {
+      const labels = {
+        "-6": "1 µm",
+        "-5": "10 µm",
+        "-4": "100 µm",
+        "-3": "1 mm",
+        "-2": "1 cm",
+        "-1": "10 cm",
+        "0": "1 m",
+        "1": "10 m",
+        "2": "100 m",
+        "3": "1 km",
+        "4": "10 km",
+        "5": "100 km",
+        "6": "1k km",
+        "7": "10k km",
+        "8": "100k km"
+      };
+      return labels[String(logX)] || `10^${logX} m`;
+    }
+
+    function formatTime(seconds) {
+      if (seconds >= 3153600000) return (seconds / 3153600000).toFixed(1) + " cent/s";
+      if (seconds >= 31536000) return (seconds / 31536000).toFixed(1) + " yrs/s";
+      if (seconds >= 86400) return (seconds / 86400).toFixed(1) + " days/s";
+      if (seconds >= 3600) return (seconds / 3600).toFixed(1) + " hrs/s";
+      if (seconds >= 60) return (seconds / 60).toFixed(1) + " mins/s";
+      return seconds.toFixed(0) + " s/s";
+    }
+
+    // Check if a point (logX, logY) lies inside a rotated data-space ellipse
+    function isPointInOval(logX, logY, item) {
+      const dx = logX - item.cx;
+      const dy = logY - item.cy;
+      const rad = -(item.angleDeg || 0) * (Math.PI / 180);
+      const cosA = Math.cos(rad);
+      const sinA = Math.sin(rad);
+      const rxPoint = dx * cosA - dy * sinA;
+      const ryPoint = dx * sinA + dy * cosA;
+      return ((rxPoint * rxPoint) / (item.rx * item.rx) + (ryPoint * ryPoint) / (item.ry * item.ry)) <= 1.0;
+    }
+
+    function drawRotatedDataEllipse(item, style) {
+      // Sample perimeter in data space so aspect-ratio scaling and rotation stay mathematically exact
+      const steps = 64;
+      const rad = (item.angleDeg || 0) * (Math.PI / 180);
+      const cosA = Math.cos(rad);
+      const sinA = Math.sin(rad);
+
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const theta = (i / steps) * Math.PI * 2;
+        const lx = item.rx * Math.cos(theta);
+        const ly = item.ry * Math.sin(theta);
+
+        const dataX = item.cx + (lx * cosA - ly * sinA);
+        const dataY = item.cy + (lx * sinA + ly * cosA);
+
+        const px = logXToPixel(dataX);
+        const py = logYToPixel(dataY);
+
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+
+      ctx.fillStyle = style.fill;
+      ctx.fill();
+
+      ctx.strokeStyle = style.stroke;
+      ctx.lineWidth = style.dashed ? 1.3 : 1.5;
+      if (style.dashed) {
+        ctx.setLineDash([5, 4]);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Draw text label inside the oval
+      const labelDataY = item.cy + (item.labelOffsetY || 0);
+      const labelPx = logXToPixel(item.cx);
+      const labelPy = logYToPixel(labelDataY);
+
+      ctx.save();
+      ctx.translate(labelPx, labelPy);
+      if (item.rotateLabel && item.angleDeg) {
+        // Compute screen-space angle of the major axis
+        const p1x = logXToPixel(item.cx);
+        const p1y = logYToPixel(item.cy);
+        const p2x = logXToPixel(item.cx + Math.cos(rad));
+        const p2y = logYToPixel(item.cy + Math.sin(rad));
+        ctx.rotate(Math.atan2(p2y - p1y, p2x - p1x));
+      }
+
+      ctx.fillStyle = style.text;
+      ctx.font = style.dashed ? '600 10.5px sans-serif' : '500 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const lineHeight = 13;
+      const totalHeight = (item.lines.length - 1) * lineHeight;
+      item.lines.forEach((line, idx) => {
+        ctx.fillText(line, 0, idx * lineHeight - totalHeight / 2);
+      });
+      ctx.restore();
+    }
+
+    function drawChart() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const plotLeft = padding.left;
+      const plotRight = canvas.width - padding.right;
+      const plotTop = padding.top;
+      const plotBottom = canvas.height - padding.bottom;
+
+      // Subtle shading for sub-1m zone (inspection only, OpenSpace stops at 1m)
+      const px1m = logXToPixel(MIN_OPENSPACE_ALT_LOG);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.018)';
+      ctx.fillRect(plotLeft, plotTop, px1m - plotLeft, plotBottom - plotTop);
+
+      // Grid lines
+      ctx.strokeStyle = '#1c212b';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#8b949e';
+      ctx.font = '11px sans-serif';
+
+      // X-axis grid & labels
+      ctx.textAlign = 'center';
+      for (let x = minLogX; x <= maxLogX; x++) {
+        const px = logXToPixel(x);
+        ctx.beginPath();
+        ctx.moveTo(px, plotTop);
+        ctx.lineTo(px, plotBottom);
+        ctx.stroke();
+
+        // Show every decade label, or alternate if narrow
+        if (canvas.width > 760 || x % 2 === 0) {
+          ctx.fillText(formatAxisDistance(x), px, plotBottom + 18);
+        }
+      }
+
+      // Y-axis grid & power-of-10 labels (bottom = 10^0 s, top = 10^10 s)
+      ctx.textAlign = 'right';
+      for (let y = minLogY; y <= maxLogY; y++) {
+        const py = logYToPixel(y);
+        ctx.beginPath();
+        ctx.moveTo(plotLeft, py);
+        ctx.lineTo(plotRight, py);
+        ctx.stroke();
+
+        ctx.fillText(`10^${y} s`, plotLeft - 10, py + 4);
+      }
+
+      // --- Temporal Reference Lines (Minute to Century) ---
+      const timeLandmarks = [
+        { label: "Minute", sec: 60 },
+        { label: "Hour", sec: 3600 },
+        { label: "Day (24h)", sec: 86400, highlight: true },
+        { label: "Week", sec: 604800 },
+        { label: "Month", sec: 2629800 },
+        { label: "Year", sec: 31557600 },
+        { label: "Decade", sec: 315576000 },
+        { label: "Century", sec: 3155760000 }
+      ];
+
+      timeLandmarks.forEach(tm => {
+        const py = logYToPixel(Math.log10(tm.sec));
+        ctx.save();
+        if (tm.highlight) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+          ctx.lineWidth = 1.3;
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '600 10.5px sans-serif';
+        } else {
+          ctx.strokeStyle = 'rgba(139, 148, 158, 0.28)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 4]);
+          ctx.fillStyle = '#7d8590';
+          ctx.font = '10px sans-serif';
+        }
+        ctx.beginPath();
+        ctx.moveTo(plotLeft, py);
+        ctx.lineTo(plotRight, py);
+        ctx.stroke();
+
+        ctx.textAlign = 'right';
+        ctx.fillText(tm.label, plotLeft - 48, py + 3.5);
+        ctx.restore();
+      });
+
+      // --- Spatial Reference Lines (1 m OpenSpace Floor & 1 Earth Radius) ---
+      // 1 m floor
+      ctx.save();
+      ctx.strokeStyle = 'rgba(242, 199, 68, 0.65)';
+      ctx.lineWidth = 1.3;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(px1m, plotTop);
+      ctx.lineTo(px1m, plotBottom);
+      ctx.stroke();
+
+      ctx.fillStyle = '#e3b341';
+      ctx.font = '600 10.5px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('1 m (OpenSpace Min)', px1m + 6, plotTop + 14);
+      ctx.restore();
+
+      // 1 R_E (6,371 km)
+      const px1Re = logXToPixel(Math.log10(6371000));
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(px1Re, plotTop);
+      ctx.lineTo(px1Re, plotBottom);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 10.5px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('1 R_E (6,371 km)', px1Re + 6, plotTop + 14);
+      ctx.restore();
+
+      // --- Clip and Draw Stommel Ovals ---
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plotLeft, plotTop, plotRight - plotLeft, plotBottom - plotTop);
+      ctx.clip();
+
+      // Draw filled biological/physical/coupled ovals first, then dashed model overlays
+      const renderOrder = ['coupled', 'biological', 'physical', 'models'];
+      renderOrder.forEach(cat => {
+        if (!visibleCategories[cat]) return;
+        phenomena
+          .filter(p => p.category === cat)
+          .forEach(item => drawRotatedDataEllipse(item, categoryStyles[cat]));
+      });
+
+      ctx.restore();
+
+      // Plot border
+      ctx.strokeStyle = '#30363d';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(plotLeft, plotTop, plotRight - plotLeft, plotBottom - plotTop);
+
+      // Axis Titles
+      ctx.fillStyle = '#c9d1d9';
+      ctx.font = '13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText("Horizontal Space Length Scale / OpenSpace Altitude", (plotLeft + plotRight) / 2, canvas.height - 14);
+
+      ctx.save();
+      ctx.translate(18, (plotTop + plotBottom) / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText("Temporal Scale (Delta Time Rate)", 0, 0);
+      ctx.restore();
+
+      // --- Active OpenSpace Reticle ---
+      const activePx = logXToPixel(activeState.logX);
+      const activePy = logYToPixel(activeState.logY);
+
+      ctx.strokeStyle = isUserInteracting ? '#e3b341' : '#58a6ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(activePx, activePy, 8, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = isUserInteracting ? '#f2c744' : '#58a6ff';
+      ctx.beginPath();
+      ctx.arc(activePx, activePy, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // --- Hover Readout Bar Update ---
+    const coordsEl = document.getElementById('cursor-coords');
+    const hoveredItemsEl = document.getElementById('hovered-items');
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      const plotLeft = padding.left;
+      const plotRight = canvas.width - padding.right;
+      const plotTop = padding.top;
+      const plotBottom = canvas.height - padding.bottom;
+
+      if (x >= plotLeft && x <= plotRight && y >= plotTop && y <= plotBottom) {
+        const logX = pixelToLogX(x);
+        const logY = pixelToLogY(y);
+
+        const clampedNote = logX < MIN_OPENSPACE_ALT_LOG ? ' <span style="color:#e3b341;">(clamps to 1 m)</span>' : '';
+        coordsEl.innerHTML = `<strong>Scale:</strong> ${formatDistance(Math.pow(10, logX))}${clampedNote} &nbsp;|&nbsp; <strong>Rate:</strong> ${formatTime(Math.pow(10, logY))}`;
+
+        const matches = phenomena.filter(item =>
+          visibleCategories[item.category] && isPointInOval(logX, logY, item)
+        );
+
+        if (matches.length > 0) {
+          hoveredItemsEl.innerHTML = matches.map(m => {
+            const st = categoryStyles[m.category];
+            const borderStyle = st.dashed ? `1px dashed ${st.stroke}` : `1px solid ${st.stroke}`;
+            return `<span class="phenom-pill" style="color:${st.text}; background:${st.pillBg}; border:${borderStyle};">${m.name}</span>`;
+          }).join('');
+        } else {
+          hoveredItemsEl.innerHTML = `<span class="placeholder-text">No phenomena at this scale</span>`;
+        }
+      } else {
+        coordsEl.textContent = 'Hover chart to inspect';
+        hoveredItemsEl.innerHTML = `<span class="placeholder-text">No phenomena under cursor</span>`;
+      }
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      coordsEl.textContent = 'Hover chart to inspect';
+      hoveredItemsEl.innerHTML = `<span class="placeholder-text">No phenomena under cursor</span>`;
+    });
+
+    // --- Click to Command OpenSpace (Clamped at 1 m minimum altitude) ---
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      const plotLeft = padding.left;
+      const plotRight = canvas.width - padding.right;
+      const plotTop = padding.top;
+      const plotBottom = canvas.height - padding.bottom;
+
+      if (x >= plotLeft && x <= plotRight && y >= plotTop && y <= plotBottom) {
+        const rawLogX = pixelToLogX(x);
+        const logY = Math.max(minLogY, Math.min(maxLogY, pixelToLogY(y)));
+
+        // Naturally stop OpenSpace reticle & zoom at the 1 m boundary
+        const clampedLogX = Math.max(MIN_OPENSPACE_ALT_LOG, Math.min(maxLogX, rawLogX));
+
+        activeState = { logX: clampedLogX, logY };
+        drawChart();
+
+        const targetAltitudeMeters = Math.pow(10, clampedLogX);
+        const targetDeltaTimeSeconds = Math.pow(10, logY);
+
+        executeOpenSpaceCommands(targetAltitudeMeters, targetDeltaTimeSeconds);
+      }
+    });
+
+    resizeCanvas();
+    window.addEventListener('DOMContentLoaded', initOpenSpaceConnection);
+  </script>
+</body>
+</html>
