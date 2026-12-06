@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>OpenSpace MIDI Controller Mapper</title>
-  
+
   <!-- OpenSpace API Driver CDN -->
-  <script src="https://unpkg.com/openspace-api-js@latest/dist/openspace-api.js" 
+  <script src="https://unpkg.com/openspace-api-js@latest/dist/openspace-api.js"
           onerror="console.warn('CDN offline. Falling back to native WebSocket driver.');"></script>
 
   <style>
@@ -28,7 +28,7 @@
       margin-bottom: 20px;
     }
     h1 { font-size: 1.5rem; color: #58a6ff; }
-    
+
     .status-badge {
       padding: 6px 12px;
       border-radius: 12px;
@@ -56,7 +56,7 @@
     .field { display: flex; flex-direction: column; gap: 6px; }
     label { font-size: 0.8rem; color: #8b949e; font-weight: 600; text-transform: uppercase; }
     input, select {
-      background: #0d1117;
+      background: rgba(13, 17, 23, 0.88);
       border: 1px solid #30363d;
       color: #c9d1d9;
       padding: 8px 12px;
@@ -66,16 +66,80 @@
     }
     input:focus, select:focus { outline: none; border-color: #58a6ff; }
 
-    .mapping-row {
+    .mapping-headers {
       display: grid;
-      grid-template-columns: 100px 80px 1fr 90px 90px 40px;
+      grid-template-columns: 105px 75px 1fr 85px 85px 62px 40px;
+      gap: 10px;
+      padding: 0 10px 8px 10px;
+      font-size: 0.72rem;
+      color: #8b949e;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .mapping-row {
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 105px 75px 1fr 85px 85px 62px 40px;
       gap: 10px;
       align-items: center;
-      background: #0d1117;
+      background-color: #0d1117;
       border: 1px solid #21262d;
       padding: 10px;
       border-radius: 6px;
       margin-bottom: 10px;
+      transition: border-color 0.15s ease, box-shadow 0.2s ease;
+    }
+
+    /* Proportional progress fill bar behind row controls */
+    .row-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 0%;
+      background: linear-gradient(
+        90deg,
+        rgba(31, 111, 235, 0.22) 0%,
+        rgba(56, 139, 253, 0.38) 100%
+      );
+      border-right: 2px solid rgba(88, 166, 255, 0.65);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .mapping-row > *:not(.row-fill) {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Active glow highlight when sending a command */
+    .mapping-row.active-glow {
+      border-color: #58a6ff;
+      box-shadow: 0 0 14px rgba(56, 139, 253, 0.45);
+    }
+
+    .mapping-row.note-flash .row-fill {
+      background: linear-gradient(
+        90deg,
+        rgba(46, 160, 67, 0.28) 0%,
+        rgba(86, 211, 100, 0.48) 100%
+      );
+      border-right-color: rgba(86, 211, 100, 0.85);
+    }
+
+    .val-readout {
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: #8b949e;
+      text-align: right;
+      user-select: none;
+    }
+
+    .mapping-row.active-glow .val-readout {
+      color: #79c0ff;
+      font-weight: 700;
     }
 
     .btn {
@@ -92,8 +156,8 @@
     .btn:hover { background: #30363d; }
     .btn-primary { background: #1f6feb; color: #ffffff; border-color: #388bfd; }
     .btn-primary:hover { background: #388bfd; }
-    .btn-danger { background: #da3633; color: #ffffff; border-color: #f85149; height: 35px; }
-    .btn-group { display: flex; gap: 10px; margin-top: 15px; }
+    .btn-danger { background: #da3633; color: #ffffff; border-color: #f85149; height: 35px; padding: 0; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
 
     #fileInput { display: none; }
   </style>
@@ -141,6 +205,15 @@
   <!-- MIDI Mappings Section -->
   <div class="card">
     <h2>Control Mappings</h2>
+    <div class="mapping-headers">
+      <span>Type</span>
+      <span>ID</span>
+      <span>OpenSpace Lua Command</span>
+      <span>Min</span>
+      <span>Max</span>
+      <span style="text-align:right;">Input</span>
+      <span></span>
+    </div>
     <div id="mappingsContainer"></div>
 
     <div class="btn-group">
@@ -155,11 +228,13 @@
   <script>
     // --- Engine State ---
     let openspace = null;
+    let openspaceApiInstance = null;
     let nativeSocket = null;
     let isConnected = false;
     let midiAccess = null;
     let rowCounter = 0;
     const activeMappings = {};
+    const rowTimers = {};
 
     // --- Connection Driver ---
     function updateStatus(connected, message) {
@@ -181,6 +256,7 @@
         try {
           console.log(`Connecting via openspaceApi library to ${host}:${port}...`);
           const api = window.openspaceApi(host, port);
+          openspaceApiInstance = api;
 
           api.onConnect(async () => {
             try {
@@ -230,17 +306,28 @@
 
     // --- Execute OpenSpace Command ---
     function sendLuaCommand(luaScript) {
-      if (!isConnected) return;
+      if (!isConnected) return false;
 
+      // 1. Prefer direct raw Lua execution (supports Lua {x, y, z} tables & multi-statements)
+      if (openspaceApiInstance && typeof openspaceApiInstance.executeLuaScript === 'function') {
+        openspaceApiInstance.executeLuaScript(luaScript);
+        return true;
+      }
+
+      // 2. Fallback: convert Lua {x, y, z} tables to JS [x, y, z] arrays for JS proxy eval
       if (openspace) {
         try {
-          eval(`openspace.${luaScript.replace(/^openspace\./, '')}`);
-          return;
+          const jsFriendly = luaScript
+            .replace(/^openspace\./, '')
+            .replace(/\{([^{}]+)\}/g, '[$1]');
+          eval(`openspace.${jsFriendly}`);
+          return true;
         } catch (e) {
-          // Fallback to sending raw script string via websocket payload if eval context differs
+          console.warn("JS proxy eval failed:", e, luaScript);
         }
       }
 
+      // 3. Native WebSocket fallback
       if (nativeSocket && nativeSocket.readyState === WebSocket.OPEN) {
         const payload = {
           topic: 0,
@@ -248,6 +335,59 @@
           payload: { script: luaScript }
         };
         nativeSocket.send(JSON.stringify(payload));
+        return true;
+      }
+
+      return false;
+    }
+
+    // --- Visual Feedback for Active Mapping Row ---
+    function triggerRowFeedback(rowId, typeStr, normValue) {
+      const row = document.getElementById(`row_${rowId}`);
+      const fill = document.getElementById(`fill_${rowId}`);
+      const readout = document.getElementById(`readout_${rowId}`);
+      if (!row || !fill) return;
+
+      // Clear any pending fade/glow timers for this row
+      if (rowTimers[rowId]) {
+        clearTimeout(rowTimers[rowId].glow);
+        clearTimeout(rowTimers[rowId].fade);
+      } else {
+        rowTimers[rowId] = {};
+      }
+
+      row.classList.add('active-glow');
+
+      if (typeStr === 'NoteOn') {
+        // Flash to 100% fill immediately, then smoothly fade down to 0%
+        row.classList.add('note-flash');
+        fill.style.transition = 'none';
+        fill.style.width = '100%';
+        if (readout) readout.textContent = 'HIT';
+
+        // Force reflow so browser registers 100% before animating back to 0%
+        void fill.offsetWidth;
+
+        rowTimers[rowId].fade = setTimeout(() => {
+          fill.style.transition = 'width 0.55s cubic-bezier(0.22, 1, 0.36, 1)';
+          fill.style.width = '0%';
+          if (readout) readout.textContent = '0%';
+        }, 70);
+
+        rowTimers[rowId].glow = setTimeout(() => {
+          row.classList.remove('active-glow', 'note-flash');
+        }, 450);
+      } else {
+        // Continuous CC: fill proportionally from 0% to 100%
+        row.classList.remove('note-flash');
+        const pct = Math.round(normValue * 100);
+        fill.style.transition = 'width 0.06s linear';
+        fill.style.width = `${pct}%`;
+        if (readout) readout.textContent = `${pct}%`;
+
+        rowTimers[rowId].glow = setTimeout(() => {
+          row.classList.remove('active-glow');
+        }, 260);
       }
     }
 
@@ -286,7 +426,7 @@
 
       let typeStr = '';
       if (channelType === 0xB0) typeStr = 'CC';
-      else if (channelType === 0x90) typeStr = 'NoteOn';
+      else if (channelType === 0x90) typeStr = value > 0 ? 'NoteOn' : 'NoteOff';
       else if (channelType === 0x80) typeStr = 'NoteOff';
 
       if (!typeStr) return;
@@ -297,12 +437,15 @@
       const key = `${typeStr}_${controlId}`;
       if (activeMappings[key]) {
         const mapping = activeMappings[key];
-        const minVal = parseFloat(mapping.min) || 0;
-        const maxVal = parseFloat(mapping.max) || 1;
-        const scaledVal = minVal + (normValue * (maxVal - minVal));
+        const minVal = parseFloat(mapping.min);
+        const maxVal = parseFloat(mapping.max);
+        const safeMin = Number.isFinite(minVal) ? minVal : 0;
+        const safeMax = Number.isFinite(maxVal) ? maxVal : 1;
+        const scaledVal = safeMin + (normValue * (safeMax - safeMin));
 
         const command = mapping.luaTemplate.replace(/\{VALUE\}/g, scaledVal.toFixed(4));
         sendLuaCommand(command);
+        triggerRowFeedback(mapping.rowId, typeStr, normValue);
       }
     }
 
@@ -315,17 +458,19 @@
       row.className = 'mapping-row';
       row.id = `row_${id}`;
 
-      const defaultLua = "openspace.setPropertyValueSingle('NavigationHandler.OrbitalNavigator.Friction.Rotation', {VALUE});";
+      const defaultLua = "openspace.setPropertyValueSingle('Scene.RAFOS_VerticalScale_Wrapper.Scale.Scale', {1.0, 1.0, {VALUE}});";
 
       row.innerHTML = `
+        <div class="row-fill" id="fill_${id}"></div>
         <select id="type_${id}" onchange="updateMapping(${id})">
           <option value="CC">CC</option>
           <option value="NoteOn">Note On</option>
         </select>
         <input type="number" id="num_${id}" placeholder="ID" value="${data ? data.num : '1'}" onchange="updateMapping(${id})">
         <input type="text" id="lua_${id}" placeholder="openspace.setPropertyValueSingle('Prop', {VALUE})" value="${data ? data.luaTemplate : defaultLua}" onchange="updateMapping(${id})">
-        <input type="number" id="min_${id}" step="0.1" value="${data ? data.min : '0.0'}" onchange="updateMapping(${id})">
-        <input type="number" id="max_${id}" step="0.1" value="${data ? data.max : '1.0'}" onchange="updateMapping(${id})">
+        <input type="number" id="min_${id}" step="0.1" value="${data ? data.min : '1.0'}" onchange="updateMapping(${id})">
+        <input type="number" id="max_${id}" step="0.1" value="${data ? data.max : '20.0'}" onchange="updateMapping(${id})">
+        <span class="val-readout" id="readout_${id}">0%</span>
         <button class="btn btn-danger" onclick="removeRow(${id})">×</button>
       `;
 
@@ -335,35 +480,50 @@
     }
 
     function updateMapping(id) {
+      // Remove any stale key owned by this row if Type or ID changed
+      Object.keys(activeMappings).forEach(k => {
+        if (activeMappings[k].rowId === id) {
+          delete activeMappings[k];
+        }
+      });
+
       const type = document.getElementById(`type_${id}`).value;
       const num = document.getElementById(`num_${id}`).value;
       const luaTemplate = document.getElementById(`lua_${id}`).value;
       const min = document.getElementById(`min_${id}`).value;
       const max = document.getElementById(`max_${id}`).value;
 
-      if (num && luaTemplate) {
-        activeMappings[`${type}_${num}`] = { type, num, luaTemplate, min, max };
+      if (num !== '' && luaTemplate) {
+        activeMappings[`${type}_${num}`] = { rowId: id, type, num, luaTemplate, min, max };
       }
     }
 
     function removeRow(id) {
       const row = document.getElementById(`row_${id}`);
       if (row) {
-        const type = document.getElementById(`type_${id}`).value;
-        const num = document.getElementById(`num_${id}`).value;
-        delete activeMappings[`${type}_${num}`];
+        Object.keys(activeMappings).forEach(k => {
+          if (activeMappings[k].rowId === id) {
+            delete activeMappings[k];
+          }
+        });
         row.remove();
       }
     }
 
     // --- Import / Export ---
     function saveToLocalStorage() {
-      localStorage.setItem('openspace_midi_mappings', JSON.stringify(Object.values(activeMappings)));
+      const clean = Object.values(activeMappings).map(({ type, num, luaTemplate, min, max }) => ({
+        type, num, luaTemplate, min, max
+      }));
+      localStorage.setItem('openspace_midi_mappings', JSON.stringify(clean));
       alert('Mappings saved to browser LocalStorage!');
     }
 
     function exportConfig() {
-      const blob = new Blob([JSON.stringify(Object.values(activeMappings), null, 2)], { type: 'application/json' });
+      const clean = Object.values(activeMappings).map(({ type, num, luaTemplate, min, max }) => ({
+        type, num, luaTemplate, min, max
+      }));
+      const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'openspace-midi-config.json';
@@ -386,7 +546,24 @@
     // --- Init Page ---
     window.addEventListener('DOMContentLoaded', () => {
       initMIDI();
-      addMappingRow();
+
+      // Default discrete example (Note On #48) and continuous example (CC #37)
+      addMappingRow({
+        type: 'NoteOn',
+        num: '48',
+        luaTemplate: 'openspace.navigation.flyTo(&quotMoon&quot)',
+        min: '0.0',
+        max: '1.0'
+      });
+
+      addMappingRow({
+        type: 'CC',
+        num: '37',
+        luaTemplate: "openspace.setPropertyValueSingle('Scene.Earth.Renderable.Layers.ColorLayers.ESRI_VIIRS_Combo.Opacity', {VALUE});",
+        min: '0.0',
+        max: '1.0'
+      });
+
       initConnection();
     });
   </script>
