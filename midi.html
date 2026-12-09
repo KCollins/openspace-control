@@ -140,7 +140,7 @@
     }
     .ref-item {
       display: grid;
-      grid-template-columns: 220px 1fr auto;
+      grid-template-columns: 230px 1fr auto;
       gap: 12px;
       align-items: center;
       background: #0d1117;
@@ -334,13 +334,7 @@
       <button class="btn btn-sm" onclick="mapMovementRig()">+ Map Full Movement Rig (7)</button>
     </div>
 
-    <div class="tab-bar" id="exampleTabs">
-      <button class="tab-btn active" onclick="filterExamples('all', this)">All (10)</button>
-      <button class="tab-btn" onclick="filterExamples('movement', this)">Camera Movement (7)</button>
-      <button class="tab-btn" onclick="filterExamples('navigation', this)">Destinations (2)</button>
-      <button class="tab-btn" onclick="filterExamples('scene', this)">Scene Properties (1)</button>
-    </div>
-
+    <div class="tab-bar" id="exampleTabs"></div>
     <div class="ref-list" id="referenceCommandsContainer"></div>
   </div>
 
@@ -369,7 +363,15 @@
   </div>
 
   <script>
-    // --- Reference Example Commands ---
+    // --- Reference Example Categories & Commands ---
+    const EXAMPLE_CATEGORIES = [
+      { id: 'all', label: 'All' },
+      { id: 'movement', label: 'Camera Movement' },
+      { id: 'time', label: 'Time' },
+      { id: 'navigation', label: 'Destinations' },
+      { id: 'scene', label: 'Scene Properties' }
+    ];
+
     const EXAMPLE_COMMANDS = [
       // Destinations
       {
@@ -456,6 +458,53 @@
         lua: "openspace.navigation.addGlobalRotation(-{VALUE}, 1)"
       },
 
+      // Time Controls
+      {
+        category: 'time',
+        label: 'Toggle Play / Pause',
+        type: 'NoteOn',
+        num: '36',
+        min: '0.0',
+        max: '1.0',
+        lua: "openspace.time.togglePause()"
+      },
+      {
+        category: 'time',
+        label: 'Real-Time Speed (1x)',
+        type: 'NoteOn',
+        num: '37',
+        min: '0.0',
+        max: '1.0',
+        lua: "openspace.time.setDeltaTime(1)"
+      },
+      {
+        category: 'time',
+        label: 'Simulation Speed (±1 hr/s)',
+        type: 'CC',
+        num: '1',
+        min: '-3600',
+        max: '3600',
+        lua: "openspace.time.setDeltaTime({VALUE})"
+      },
+      {
+        category: 'time',
+        label: 'Step Forward (+1 hr)',
+        type: 'NoteOn',
+        num: '38',
+        min: '0.0',
+        max: '1.0',
+        lua: "openspace.time.setTime(openspace.time.advancedTime(openspace.time.UTC(), 3600))"
+      },
+      {
+        category: 'time',
+        label: 'Step Backward (-1 hr)',
+        type: 'NoteOn',
+        num: '39',
+        min: '0.0',
+        max: '1.0',
+        lua: "openspace.time.setTime(openspace.time.advancedTime(openspace.time.UTC(), -3600))"
+      },
+
       // Scene Properties
       {
         category: 'scene',
@@ -470,11 +519,25 @@
 
     let activeExampleFilter = 'all';
 
-    function filterExamples(category, btnEl) {
-      activeExampleFilter = category;
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      if (btnEl) btnEl.classList.add('active');
-      renderReferenceCommands();
+    function renderCategoryTabs() {
+      const tabBar = document.getElementById('exampleTabs');
+      tabBar.innerHTML = '';
+
+      EXAMPLE_CATEGORIES.forEach(cat => {
+        const count = cat.id === 'all'
+          ? EXAMPLE_COMMANDS.length
+          : EXAMPLE_COMMANDS.filter(c => c.category === cat.id).length;
+
+        const btn = document.createElement('button');
+        btn.className = `tab-btn ${activeExampleFilter === cat.id ? 'active' : ''}`;
+        btn.textContent = `${cat.label} (${count})`;
+        btn.onclick = () => {
+          activeExampleFilter = cat.id;
+          renderCategoryTabs();
+          renderReferenceCommands();
+        };
+        tabBar.appendChild(btn);
+      });
     }
 
     function renderReferenceCommands() {
@@ -877,7 +940,6 @@
       const reader = new FileReader();
       reader.onload = (ev) => {
         const parsed = JSON.parse(ev.target.result);
-        // Support both flat array format and { mappings: [...] } format
         const mappings = Array.isArray(parsed) ? parsed : (parsed.mappings || []);
         document.getElementById('mappingsContainer').innerHTML = '';
         Object.keys(activeMappings).forEach(k => delete activeMappings[k]);
@@ -897,6 +959,7 @@
 
     // --- Init Page ---
     window.addEventListener('DOMContentLoaded', async () => {
+      renderCategoryTabs();
       renderReferenceCommands();
       await initMIDI();
 
