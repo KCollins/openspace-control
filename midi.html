@@ -11,12 +11,34 @@
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* Dark Mode Scrollbars */
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: #30363d #0d1117;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1117;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #484f58;
+    }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       background-color: #0b0e14;
       color: #e0e6ed;
       padding: 20px;
-      max-width: 1200px;
+      max-width: 1280px;
       margin: 0 auto;
     }
     header {
@@ -52,6 +74,18 @@
     }
     .card h2 { font-size: 1.1rem; margin-bottom: 15px; color: #8b949e; }
 
+    .card-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+    .card-header-row h2 {
+      margin-bottom: 0;
+    }
+
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
     .field { display: flex; flex-direction: column; gap: 6px; }
     label { font-size: 0.8rem; color: #8b949e; font-weight: 600; text-transform: uppercase; }
@@ -63,12 +97,105 @@
       border-radius: 6px;
       font-size: 0.9rem;
       font-family: monospace;
+      width: 100%;
     }
     input:focus, select:focus { outline: none; border-color: #58a6ff; }
 
+    /* Category Filter Tabs */
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      background: #0d1117;
+      color: #8b949e;
+      border: 1px solid #30363d;
+      padding: 5px 12px;
+      border-radius: 16px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover {
+      color: #c9d1d9;
+      border-color: #484f58;
+    }
+    .tab-btn.active {
+      background: rgba(31, 111, 235, 0.2);
+      color: #79c0ff;
+      border-color: #388bfd;
+    }
+
+    /* Reference Examples Styling */
+    .ref-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .ref-item {
+      display: grid;
+      grid-template-columns: 220px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      background: #0d1117;
+      border: 1px solid #21262d;
+      padding: 8px 12px;
+      border-radius: 6px;
+    }
+    .ref-label {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #c9d1d9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .ref-meta {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .ref-badge {
+      font-size: 0.68rem;
+      font-family: monospace;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      color: #79c0ff;
+    }
+    .ref-code {
+      font-family: monospace;
+      font-size: 0.82rem;
+      color: #a5d6ff;
+      background: #161b22;
+      padding: 6px 10px;
+      border-radius: 4px;
+      border: 1px solid #21262d;
+      word-break: break-all;
+    }
+    .ref-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+    }
+
+    /* Mapping Table Grid */
     .mapping-headers {
       display: grid;
-      grid-template-columns: 105px 75px 1fr 85px 85px 62px 40px;
+      grid-template-columns: 180px 100px 70px 1fr 80px 80px 60px 38px;
       gap: 10px;
       padding: 0 10px 8px 10px;
       font-size: 0.72rem;
@@ -81,7 +208,7 @@
       position: relative;
       overflow: hidden;
       display: grid;
-      grid-template-columns: 105px 75px 1fr 85px 85px 62px 40px;
+      grid-template-columns: 180px 100px 70px 1fr 80px 80px 60px 38px;
       gap: 10px;
       align-items: center;
       background-color: #0d1117;
@@ -92,7 +219,6 @@
       transition: border-color 0.15s ease, box-shadow 0.2s ease;
     }
 
-    /* Proportional progress fill bar behind row controls */
     .row-fill {
       position: absolute;
       top: 0;
@@ -114,7 +240,6 @@
       z-index: 1;
     }
 
-    /* Active glow highlight when sending a command */
     .mapping-row.active-glow {
       border-color: #58a6ff;
       box-shadow: 0 0 14px rgba(56, 139, 253, 0.45);
@@ -192,8 +317,8 @@
     <h2>Live MIDI Input Monitor</h2>
     <div class="grid-2">
       <div class="field">
-        <label>Active MIDI Device</label>
-        <select id="midiDeviceSelect"><option>Select MIDI Device...</option></select>
+        <label>Connected MIDI Devices (<span id="deviceCount">0</span>)</label>
+        <select id="midiDeviceSelect"><option>Detecting MIDI devices...</option></select>
       </div>
       <div class="field">
         <label>Last Received Signal</label>
@@ -202,10 +327,28 @@
     </div>
   </div>
 
+  <!-- Example OpenSpace Lua Commands -->
+  <div class="card">
+    <div class="card-header-row">
+      <h2>Example OpenSpace Lua Commands</h2>
+      <button class="btn btn-sm" onclick="mapMovementRig()">+ Map Full Movement Rig (7)</button>
+    </div>
+
+    <div class="tab-bar" id="exampleTabs">
+      <button class="tab-btn active" onclick="filterExamples('all', this)">All (10)</button>
+      <button class="tab-btn" onclick="filterExamples('movement', this)">Camera Movement (7)</button>
+      <button class="tab-btn" onclick="filterExamples('navigation', this)">Destinations (2)</button>
+      <button class="tab-btn" onclick="filterExamples('scene', this)">Scene Properties (1)</button>
+    </div>
+
+    <div class="ref-list" id="referenceCommandsContainer"></div>
+  </div>
+
   <!-- MIDI Mappings Section -->
   <div class="card">
     <h2>Control Mappings</h2>
     <div class="mapping-headers">
+      <span>MIDI Device</span>
       <span>Type</span>
       <span>ID</span>
       <span>OpenSpace Lua Command</span>
@@ -218,21 +361,192 @@
 
     <div class="btn-group">
       <button class="btn btn-primary" onclick="addMappingRow()">+ Add Control Mapping</button>
-      <button class="btn" onclick="saveToLocalStorage()">💾 Save Configuration</button>
-      <button class="btn" onclick="exportConfig()">📥 Export JSON</button>
-      <button class="btn" onclick="document.getElementById('fileInput').click()">📤 Import JSON</button>
+      <button class="btn" onclick="saveToLocalStorage()">Save Configuration</button>
+      <button class="btn" onclick="exportConfig()">Export JSON</button>
+      <button class="btn" onclick="document.getElementById('fileInput').click()">Import JSON</button>
       <input type="file" id="fileInput" accept=".json" onchange="importConfig(event)">
     </div>
   </div>
 
   <script>
+    // --- Reference Example Commands ---
+    const EXAMPLE_COMMANDS = [
+      // Destinations
+      {
+        category: 'navigation',
+        label: 'Fly to Moon',
+        type: 'NoteOn',
+        num: '48',
+        min: '0.0',
+        max: '1.0',
+        lua: "openspace.navigation.flyTo('Moon')"
+      },
+      {
+        category: 'navigation',
+        label: 'Central Park (10 km)',
+        type: 'NoteOn',
+        num: '49',
+        min: '0.0',
+        max: '1.0',
+        lua: "openspace.navigation.flyToGeo('Earth', 40.7829, -73.9654, 10000)"
+      },
+
+      // Camera Movement Rig
+      {
+        category: 'movement',
+        label: 'Truck Forward',
+        type: 'NoteOn',
+        num: '48',
+        min: '1.0',
+        max: '100.0',
+        lua: "openspace.navigation.addTruckMovement({VALUE})"
+      },
+      {
+        category: 'movement',
+        label: 'Truck Backward',
+        type: 'NoteOn',
+        num: '49',
+        min: '0.0',
+        max: '100.0',
+        lua: "openspace.navigation.addTruckMovement(-{VALUE})"
+      },
+      {
+        category: 'movement',
+        label: 'Zoom to Focus',
+        type: 'NoteOn',
+        num: '50',
+        min: '0.0',
+        max: '1.0',
+        lua: "openspace.navigation.zoomToFocus(5)"
+      },
+      {
+        category: 'movement',
+        label: 'Global Roll +',
+        type: 'NoteOn',
+        num: '44',
+        min: '0.0',
+        max: '180.0',
+        lua: "openspace.navigation.addGlobalRoll({VALUE})"
+      },
+      {
+        category: 'movement',
+        label: 'Global Roll -',
+        type: 'NoteOn',
+        num: '45',
+        min: '0.0',
+        max: '180.0',
+        lua: "openspace.navigation.addGlobalRoll(-{VALUE})"
+      },
+      {
+        category: 'movement',
+        label: 'Global Orbit +',
+        type: 'NoteOn',
+        num: '40',
+        min: '0.0',
+        max: '180.0',
+        lua: "openspace.navigation.addGlobalRotation({VALUE}, 1)"
+      },
+      {
+        category: 'movement',
+        label: 'Global Orbit -',
+        type: 'NoteOn',
+        num: '41',
+        min: '0.0',
+        max: '180.0',
+        lua: "openspace.navigation.addGlobalRotation(-{VALUE}, 1)"
+      },
+
+      // Scene Properties
+      {
+        category: 'scene',
+        label: 'Earth VIIRS Opacity',
+        type: 'CC',
+        num: '37',
+        min: '0.0',
+        max: '1.0',
+        lua: "openspace.setPropertyValueSingle('Scene.Earth.Renderable.Layers.ColorLayers.ESRI_VIIRS_Combo.Opacity', {VALUE})"
+      }
+    ];
+
+    let activeExampleFilter = 'all';
+
+    function filterExamples(category, btnEl) {
+      activeExampleFilter = category;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      renderReferenceCommands();
+    }
+
+    function renderReferenceCommands() {
+      const container = document.getElementById('referenceCommandsContainer');
+      container.innerHTML = '';
+
+      EXAMPLE_COMMANDS.forEach((item, idx) => {
+        if (activeExampleFilter !== 'all' && item.category !== activeExampleFilter) return;
+
+        const div = document.createElement('div');
+        div.className = 'ref-item';
+        div.innerHTML = `
+          <div class="ref-label">
+            <span>${item.label}</span>
+            <span class="ref-meta">
+              <span class="ref-badge">${item.type} #${item.num}</span>
+            </span>
+          </div>
+          <div class="ref-code">${item.lua}</div>
+          <div class="ref-actions">
+            <button class="btn btn-sm" id="copyBtn_${idx}" onclick="copyExample(${idx})">Copy</button>
+            <button class="btn btn-primary btn-sm" onclick="useExample(${idx})">+ Map</button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function copyExample(idx) {
+      const text = EXAMPLE_COMMANDS[idx].lua;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById(`copyBtn_${idx}`);
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+      });
+    }
+
+    function useExample(idx) {
+      const ex = EXAMPLE_COMMANDS[idx];
+      addMappingRow({
+        deviceId: connectedDevices[0]?.id || 'ANY',
+        type: ex.type,
+        num: ex.num,
+        luaTemplate: ex.lua,
+        min: ex.min,
+        max: ex.max
+      });
+    }
+
+    function mapMovementRig() {
+      const movementItems = EXAMPLE_COMMANDS.filter(c => c.category === 'movement');
+      movementItems.forEach(ex => {
+        addMappingRow({
+          deviceId: connectedDevices[0]?.id || 'ANY',
+          type: ex.type,
+          num: ex.num,
+          luaTemplate: ex.lua,
+          min: ex.min,
+          max: ex.max
+        });
+      });
+    }
+
     // --- Engine State ---
     let openspace = null;
     let openspaceApiInstance = null;
     let nativeSocket = null;
     let isConnected = false;
     let midiAccess = null;
+    let connectedDevices = [];
     let rowCounter = 0;
+
     const activeMappings = {};
     const rowTimers = {};
 
@@ -241,11 +555,7 @@
       isConnected = connected;
       const badge = document.getElementById('connection-badge');
       badge.textContent = message;
-      if (connected) {
-        badge.classList.add('connected');
-      } else {
-        badge.classList.remove('connected');
-      }
+      badge.classList.toggle('connected', connected);
     }
 
     function initConnection() {
@@ -254,7 +564,6 @@
 
       if (typeof window.openspaceApi === 'function') {
         try {
-          console.log(`Connecting via openspaceApi library to ${host}:${port}...`);
           const api = window.openspaceApi(host, port);
           openspaceApiInstance = api;
 
@@ -283,18 +592,10 @@
     }
 
     function initNativeWebSocket(host, port) {
-      console.log(`Connecting via Native WebSocket (ws://${host}:${port}/)...`);
       try {
         nativeSocket = new WebSocket(`ws://${host}:${port}/`);
-
-        nativeSocket.onopen = () => {
-          updateStatus(true, `Connected (Native WS Port ${port})`);
-        };
-
-        nativeSocket.onclose = () => {
-          updateStatus(false, 'Disconnected from OpenSpace');
-        };
-
+        nativeSocket.onopen = () => updateStatus(true, `Connected (Native WS Port ${port})`);
+        nativeSocket.onclose = () => updateStatus(false, 'Disconnected from OpenSpace');
         nativeSocket.onerror = (err) => {
           console.error("WebSocket Error:", err);
           updateStatus(false, 'Connection Error');
@@ -308,13 +609,11 @@
     function sendLuaCommand(luaScript) {
       if (!isConnected) return false;
 
-      // 1. Prefer direct raw Lua execution (supports Lua {x, y, z} tables & multi-statements)
       if (openspaceApiInstance && typeof openspaceApiInstance.executeLuaScript === 'function') {
         openspaceApiInstance.executeLuaScript(luaScript);
         return true;
       }
 
-      // 2. Fallback: convert Lua {x, y, z} tables to JS [x, y, z] arrays for JS proxy eval
       if (openspace) {
         try {
           const jsFriendly = luaScript
@@ -327,14 +626,12 @@
         }
       }
 
-      // 3. Native WebSocket fallback
       if (nativeSocket && nativeSocket.readyState === WebSocket.OPEN) {
-        const payload = {
+        nativeSocket.send(JSON.stringify({
           topic: 0,
           type: "luascript",
           payload: { script: luaScript }
-        };
-        nativeSocket.send(JSON.stringify(payload));
+        }));
         return true;
       }
 
@@ -348,7 +645,6 @@
       const readout = document.getElementById(`readout_${rowId}`);
       if (!row || !fill) return;
 
-      // Clear any pending fade/glow timers for this row
       if (rowTimers[rowId]) {
         clearTimeout(rowTimers[rowId].glow);
         clearTimeout(rowTimers[rowId].fade);
@@ -359,13 +655,11 @@
       row.classList.add('active-glow');
 
       if (typeStr === 'NoteOn') {
-        // Flash to 100% fill immediately, then smoothly fade down to 0%
         row.classList.add('note-flash');
         fill.style.transition = 'none';
         fill.style.width = '100%';
         if (readout) readout.textContent = 'HIT';
 
-        // Force reflow so browser registers 100% before animating back to 0%
         void fill.offsetWidth;
 
         rowTimers[rowId].fade = setTimeout(() => {
@@ -378,7 +672,6 @@
           row.classList.remove('active-glow', 'note-flash');
         }, 450);
       } else {
-        // Continuous CC: fill proportionally from 0% to 100%
         row.classList.remove('note-flash');
         const pct = Math.round(normValue * 100);
         fill.style.transition = 'width 0.06s linear';
@@ -391,38 +684,67 @@
       }
     }
 
-    // --- WebMIDI Handling ---
+    // --- Multi-Device WebMIDI Handling ---
     async function initMIDI() {
-      if (navigator.requestMIDIAccess) {
-        try {
-          midiAccess = await navigator.requestMIDIAccess();
-          const deviceSelect = document.getElementById('midiDeviceSelect');
-          deviceSelect.innerHTML = '';
-
-          const inputs = Array.from(midiAccess.inputs.values());
-          if (inputs.length === 0) {
-            deviceSelect.innerHTML = '<option>No MIDI devices detected</option>';
-            return;
-          }
-
-          inputs.forEach(input => {
-            const opt = document.createElement('option');
-            opt.value = input.id;
-            opt.textContent = input.name || `MIDI Device ${input.id}`;
-            deviceSelect.appendChild(opt);
-            input.onmidimessage = handleMidiMessage;
-          });
-        } catch (err) {
-          console.error('MIDI Access Error:', err);
-        }
+      if (!navigator.requestMIDIAccess) return;
+      try {
+        midiAccess = await navigator.requestMIDIAccess();
+        refreshMidiDevices();
+        midiAccess.onstatechange = () => refreshMidiDevices();
+      } catch (err) {
+        console.error('MIDI Access Error:', err);
       }
     }
 
+    function refreshMidiDevices() {
+      const inputs = Array.from(midiAccess.inputs.values());
+      connectedDevices = inputs.map(input => ({
+        id: input.id,
+        name: input.name || `MIDI Device ${input.id}`
+      }));
+
+      inputs.forEach(input => {
+        input.onmidimessage = handleMidiMessage;
+      });
+
+      const monitorSelect = document.getElementById('midiDeviceSelect');
+      document.getElementById('deviceCount').textContent = connectedDevices.length;
+      monitorSelect.innerHTML = connectedDevices.length
+        ? connectedDevices.map(d => `<option value="${d.id}">${d.name}</option>`).join('')
+        : '<option>No MIDI devices detected</option>';
+
+      document.querySelectorAll('.device-select').forEach(selectEl => {
+        const currentVal = selectEl.value;
+        populateDeviceDropdown(selectEl, currentVal);
+      });
+    }
+
+    function populateDeviceDropdown(selectEl, selectedValue = 'ANY') {
+      let html = `<option value="ANY">Any Device</option>`;
+      connectedDevices.forEach(dev => {
+        html += `<option value="${dev.id}">${dev.name}</option>`;
+      });
+
+      if (
+        selectedValue &&
+        selectedValue !== 'ANY' &&
+        !connectedDevices.some(d => d.id === selectedValue)
+      ) {
+        html += `<option value="${selectedValue}">Disconnected (${selectedValue.slice(0, 8)}...)</option>`;
+      }
+
+      selectEl.innerHTML = html;
+      selectEl.value = selectedValue;
+    }
+
     function handleMidiMessage(event) {
+      const deviceId = event.target.id;
+      const deviceName = event.target.name || 'Unknown Device';
+
       const [status, data1, data2] = event.data;
       const channelType = status & 0xF0;
       const controlId = data1;
-      const value = data2; // 0 - 127
+      const value = data2;
 
       let typeStr = '';
       if (channelType === 0xB0) typeStr = 'CC';
@@ -432,11 +754,17 @@
       if (!typeStr) return;
 
       const normValue = value / 127.0;
-      document.getElementById('lastMidiSignal').value = `${typeStr} #${controlId} | Raw: ${value} | Norm: ${normValue.toFixed(2)}`;
+      document.getElementById('lastMidiSignal').value =
+        `[${deviceName}] ${typeStr} #${controlId} | Raw: ${value} | Norm: ${normValue.toFixed(2)}`;
 
-      const key = `${typeStr}_${controlId}`;
-      if (activeMappings[key]) {
-        const mapping = activeMappings[key];
+      const specificKey = `${deviceId}_${typeStr}_${controlId}`;
+      const wildcardKey = `ANY_${typeStr}_${controlId}`;
+      const matchedMappings = [
+        ...(activeMappings[specificKey] || []),
+        ...(activeMappings[wildcardKey] || [])
+      ];
+
+      matchedMappings.forEach(mapping => {
         const minVal = parseFloat(mapping.min);
         const maxVal = parseFloat(mapping.max);
         const safeMin = Number.isFinite(minVal) ? minVal : 0;
@@ -446,7 +774,7 @@
         const command = mapping.luaTemplate.replace(/\{VALUE\}/g, scaledVal.toFixed(4));
         sendLuaCommand(command);
         triggerRowFeedback(mapping.rowId, typeStr, normValue);
-      }
+      });
     }
 
     // --- Dynamic UI Mapping Rows ---
@@ -458,35 +786,48 @@
       row.className = 'mapping-row';
       row.id = `row_${id}`;
 
-      const defaultLua = "openspace.setPropertyValueSingle('Scene.RAFOS_VerticalScale_Wrapper.Scale.Scale', {1.0, 1.0, {VALUE}});";
-
       row.innerHTML = `
         <div class="row-fill" id="fill_${id}"></div>
+        <select class="device-select" id="dev_${id}" onchange="updateMapping(${id})"></select>
         <select id="type_${id}" onchange="updateMapping(${id})">
           <option value="CC">CC</option>
           <option value="NoteOn">Note On</option>
         </select>
-        <input type="number" id="num_${id}" placeholder="ID" value="${data ? data.num : '1'}" onchange="updateMapping(${id})">
-        <input type="text" id="lua_${id}" placeholder="openspace.setPropertyValueSingle('Prop', {VALUE})" value="${data ? data.luaTemplate : defaultLua}" onchange="updateMapping(${id})">
-        <input type="number" id="min_${id}" step="0.1" value="${data ? data.min : '1.0'}" onchange="updateMapping(${id})">
-        <input type="number" id="max_${id}" step="0.1" value="${data ? data.max : '20.0'}" onchange="updateMapping(${id})">
+        <input type="number" id="num_${id}" placeholder="ID" value="${data ? data.num : ''}" onchange="updateMapping(${id})">
+        <input type="text" id="lua_${id}" placeholder="openspace.setPropertyValueSingle('Prop', {VALUE})" onchange="updateMapping(${id})">
+        <input type="number" id="min_${id}" step="0.1" value="${data ? data.min : '0.0'}" onchange="updateMapping(${id})">
+        <input type="number" id="max_${id}" step="0.1" value="${data ? data.max : '1.0'}" onchange="updateMapping(${id})">
         <span class="val-readout" id="readout_${id}">0%</span>
-        <button class="btn btn-danger" onclick="removeRow(${id})">×</button>
+        <button class="btn btn-danger" onclick="removeRow(${id})">✕</button>
       `;
 
       container.appendChild(row);
+
+      if (data && data.luaTemplate) {
+        document.getElementById(`lua_${id}`).value = data.luaTemplate;
+      }
+
+      const devSelect = document.getElementById(`dev_${id}`);
+      const initialDevice = (data && data.deviceId) ? data.deviceId : (connectedDevices[0]?.id || 'ANY');
+      populateDeviceDropdown(devSelect, initialDevice);
+
       if (data && data.type) document.getElementById(`type_${id}`).value = data.type;
       updateMapping(id);
     }
 
-    function updateMapping(id) {
-      // Remove any stale key owned by this row if Type or ID changed
-      Object.keys(activeMappings).forEach(k => {
-        if (activeMappings[k].rowId === id) {
-          delete activeMappings[k];
+    function removeRowFromActiveMappings(rowId) {
+      Object.keys(activeMappings).forEach(key => {
+        activeMappings[key] = activeMappings[key].filter(m => m.rowId !== rowId);
+        if (activeMappings[key].length === 0) {
+          delete activeMappings[key];
         }
       });
+    }
 
+    function updateMapping(id) {
+      removeRowFromActiveMappings(id);
+
+      const deviceId = document.getElementById(`dev_${id}`).value;
       const type = document.getElementById(`type_${id}`).value;
       const num = document.getElementById(`num_${id}`).value;
       const luaTemplate = document.getElementById(`lua_${id}`).value;
@@ -494,36 +835,36 @@
       const max = document.getElementById(`max_${id}`).value;
 
       if (num !== '' && luaTemplate) {
-        activeMappings[`${type}_${num}`] = { rowId: id, type, num, luaTemplate, min, max };
+        const key = `${deviceId}_${type}_${num}`;
+        if (!activeMappings[key]) activeMappings[key] = [];
+        activeMappings[key].push({ rowId: id, deviceId, type, num, luaTemplate, min, max });
       }
     }
 
     function removeRow(id) {
       const row = document.getElementById(`row_${id}`);
       if (row) {
-        Object.keys(activeMappings).forEach(k => {
-          if (activeMappings[k].rowId === id) {
-            delete activeMappings[k];
-          }
-        });
+        removeRowFromActiveMappings(id);
         row.remove();
       }
     }
 
     // --- Import / Export ---
+    function getSerializableMappings() {
+      return Object.values(activeMappings)
+        .flat()
+        .map(({ deviceId, type, num, luaTemplate, min, max }) => ({
+          deviceId, type, num, luaTemplate, min, max
+        }));
+    }
+
     function saveToLocalStorage() {
-      const clean = Object.values(activeMappings).map(({ type, num, luaTemplate, min, max }) => ({
-        type, num, luaTemplate, min, max
-      }));
-      localStorage.setItem('openspace_midi_mappings', JSON.stringify(clean));
+      localStorage.setItem('openspace_midi_mappings', JSON.stringify(getSerializableMappings()));
       alert('Mappings saved to browser LocalStorage!');
     }
 
     function exportConfig() {
-      const clean = Object.values(activeMappings).map(({ type, num, luaTemplate, min, max }) => ({
-        type, num, luaTemplate, min, max
-      }));
-      const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(getSerializableMappings(), null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'openspace-midi-config.json';
@@ -535,35 +876,31 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (ev) => {
-        const mappings = JSON.parse(ev.target.result);
+        const parsed = JSON.parse(ev.target.result);
+        // Support both flat array format and { mappings: [...] } format
+        const mappings = Array.isArray(parsed) ? parsed : (parsed.mappings || []);
         document.getElementById('mappingsContainer').innerHTML = '';
         Object.keys(activeMappings).forEach(k => delete activeMappings[k]);
-        mappings.forEach(m => addMappingRow(m));
+        mappings.forEach(m => {
+          addMappingRow({
+            deviceId: m.deviceId || 'ANY',
+            type: m.type || (m.channel?.includes('cc') ? 'CC' : 'NoteOn'),
+            num: m.num ?? (m.channel?.match(/\d+$/)?.[0] || ''),
+            luaTemplate: m.luaTemplate || m.functionCall || '',
+            min: m.min ?? '0.0',
+            max: m.max ?? '1.0'
+          });
+        });
       };
       reader.readAsText(file);
     }
 
     // --- Init Page ---
-    window.addEventListener('DOMContentLoaded', () => {
-      initMIDI();
+    window.addEventListener('DOMContentLoaded', async () => {
+      renderReferenceCommands();
+      await initMIDI();
 
-      // Default discrete example (Note On #48) and continuous example (CC #37)
-      addMappingRow({
-        type: 'NoteOn',
-        num: '48',
-        luaTemplate: 'openspace.navigation.flyTo(&quotMoon&quot)',
-        min: '0.0',
-        max: '1.0'
-      });
-
-      addMappingRow({
-        type: 'CC',
-        num: '37',
-        luaTemplate: "openspace.setPropertyValueSingle('Scene.Earth.Renderable.Layers.ColorLayers.ESRI_VIIRS_Combo.Opacity', {VALUE});",
-        min: '0.0',
-        max: '1.0'
-      });
-
+      addMappingRow();
       initConnection();
     });
   </script>
