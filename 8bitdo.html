@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenSpace 8BitDo Ultimate 2.4G Mapper</title>
+
+  <!-- OpenSpace API Driver CDN -->
+  <script src="https://unpkg.com/openspace-api-js@latest/dist/openspace-api.js"
+          onerror="console.warn('CDN offline. Falling back to native WebSocket driver.');"></script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* Dark Mode Scrollbars */
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: #30363d #0d1117;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0d1117; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #484f58; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: #0b0e14;
+      color: #e0e6ed;
+      padding: 20px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #30363d;
+      margin-bottom: 20px;
+    }
+    h1 { font-size: 1.5rem; color: #58a6ff; }
+
+    .status-badge {
+      padding: 6px 12px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      background: #3d1a1a;
+      color: #ff7b72;
+      border: 1px solid #8e1515;
+    }
+    .status-badge.connected {
+      background: #123d1c;
+      color: #56d364;
+      border-color: #2ea043;
+    }
+
+    .card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card h2 { font-size: 1.1rem; margin-bottom: 15px; color: #8b949e; }
+
+    .card-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+    .card-header-row h2 { margin-bottom: 0; }
+
+    .preset-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .preset-controls label {
+      font-size: 0.78rem;
+      color: #8b949e;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .preset-controls select {
+      width: auto;
+      min-width: 240px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .grid-4 { display: grid; grid-template-columns: 1.3fr 1.3fr 0.7fr 0.7fr; gap: 15px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 0.8rem; color: #8b949e; font-weight: 600; text-transform: uppercase; }
+    input, select {
+      background: rgba(13, 17, 23, 0.88);
+      border: 1px solid #30363d;
+      color: #c9d1d9;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-family: monospace;
+      width: 100%;
+    }
+    input[type="range"] { padding: 4px 0; cursor: pointer; }
+    input:focus, select:focus { outline: none; border-color: #58a6ff; }
+
+    /* Category Filter Tabs */
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      background: #0d1117;
+      color: #8b949e;
+      border: 1px solid #30363d;
+      padding: 5px 12px;
+      border-radius: 16px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: #c9d1d9; border-color: #484f58; }
+    .tab-btn.active {
+      background: rgba(31, 111, 235, 0.2);
+      color: #79c0ff;
+      border-color: #388bfd;
+    }
+
+    /* Reference Examples Styling */
+    .ref-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .ref-item {
+      display: grid;
+      grid-template-columns: 245px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      background: #0d1117;
+      border: 1px solid #21262d;
+      padding: 8px 12px;
+      border-radius: 6px;
+    }
+    .ref-label {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #c9d1d9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .ref-badge {
+      font-size: 0.68rem;
+      font-family: monospace;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      color: #79c0ff;
+      white-space: nowrap;
+    }
+    .ref-code {
+      font-family: monospace;
+      font-size: 0.82rem;
+      color: #a5d6ff;
+      background: #161b22;
+      padding: 6px 10px;
+      border-radius: 4px;
+      border: 1px solid #21262d;
+      word-break: break-all;
+    }
+    .ref-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+
+    /* Mapping Table Grid */
+    .mapping-headers {
+      display: grid;
+      grid-template-columns: 110px 150px 1fr 80px 80px 68px 38px;
+      gap: 10px;
+      padding: 0 10px 8px 10px;
+      font-size: 0.72rem;
+      color: #8b949e;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .mapping-row {
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 110px 150px 1fr 80px 80px 68px 38px;
+      gap: 10px;
+      align-items: center;
+      background-color: #0d1117;
+      border: 1px solid #21262d;
+      padding: 10px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      transition: border-color 0.15s ease, box-shadow 0.2s ease;
+    }
+
+    .row-fill {
+      position: absolute;
+      top: 0; left: 0; bottom: 0;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(31, 111, 235, 0.22) 0%, rgba(56, 139, 253, 0.38) 100%);
+      border-right: 2px solid rgba(88, 166, 255, 0.65);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .mapping-row > *:not(.row-fill) { position: relative; z-index: 1; }
+
+    .mapping-row.active-glow {
+      border-color: #58a6ff;
+      box-shadow: 0 0 14px rgba(56, 139, 253, 0.45);
+    }
+
+    .mapping-row.btn-flash .row-fill {
+      background: linear-gradient(90deg, rgba(46, 160, 67, 0.28) 0%, rgba(86, 211, 100, 0.48) 100%);
+      border-right-color: rgba(86, 211, 100, 0.85);
+    }
+
+    .val-readout {
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: #8b949e;
+      text-align: right;
+      user-select: none;
+    }
+    .mapping-row.active-glow .val-readout { color: #79c0ff; font-weight: 700; }
+
+    .btn {
+      background: #21262d;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: #30363d; }
+    .btn-primary { background: #1f6feb; color: #ffffff; border-color: #388bfd; }
+    .btn-primary:hover { background: #388bfd; }
+    .btn-danger { background: #da3633; color: #ffffff; border-color: #f85149; height: 35px; padding: 0; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
+
+    #fileInput { display: none; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>OpenSpace 8BitDo Ultimate 2.4G Mapper</h1>
+    <div id="connection-badge" class="status-badge">Disconnected</div>
+  </header>
+
+  <!-- Connection Configuration -->
+  <div class="card">
+    <h2>Connection Settings</h2>
+    <div class="grid-2">
+      <div class="field">
+        <label>Target Host IP</label>
+        <input type="text" id="targetHost" value="localhost">
+      </div>
+      <div class="field">
+        <label>Target Port</label>
+        <input type="text" id="targetPort" value="4682">
+      </div>
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-primary" onclick="initConnection()">Connect to OpenSpace</button>
+    </div>
+  </div>
+
+  <!-- Gamepad Detection Monitor -->
+  <div class="card">
+    <h2>Live 8BitDo Input Monitor</h2>
+    <div class="grid-4">
+      <div class="field">
+        <label>Connected Gamepads (<span id="deviceCount">0</span>)</label>
+        <select id="gamepadSelect"><option>Press any button on controller...</option></select>
+      </div>
+      <div class="field">
+        <label>Last Received Signal</label>
+        <input type="text" id="lastGamepadSignal" readonly placeholder="Waiting for controller input...">
+      </div>
+      <div class="field">
+        <label>Global Gain (<span id="globalGainVal">0.50</span>x)</label>
+        <input type="range" id="globalGainSlider" min="0.05" max="3.00" step="0.05" value="0.50"
+               oninput="document.getElementById('globalGainVal').textContent = parseFloat(this.value).toFixed(2)">
+      </div>
+      <div class="field">
+        <label>Stick Deadzone (<span id="deadzoneVal">0.08</span>)</label>
+        <input type="range" id="deadzoneSlider" min="0.00" max="0.30" step="0.01" value="0.08"
+               oninput="document.getElementById('deadzoneVal').textContent = parseFloat(this.value).toFixed(2)">
+      </div>
+    </div>
+  </div>
+
+  <!-- Example OpenSpace Lua Commands -->
+  <div class="card">
+    <div class="card-header-row">
+      <h2>Example OpenSpace Lua Commands</h2>
+    </div>
+
+    <div class="tab-bar" id="exampleTabs"></div>
+    <div class="ref-list" id="referenceCommandsContainer"></div>
+  </div>
+
+  <!-- Gamepad Mappings Section -->
+  <div class="card">
+    <div class="card-header-row">
+      <h2>Control Mappings</h2>
+      <div class="preset-controls">
+        <label for="presetSelect">Rig Preset:</label>
+        <select id="presetSelect">
+          <option value="orbital">Orbital Explorer (3rd-Person)</option>
+          <option value="freefly">Free-Fly Spaceship (FPS/Flight)</option>
+          <option value="classic">Classic Default (LS Orbit / Triggers Truck)</option>
+        </select>
+        <button class="btn btn-primary btn-sm" onclick="applySelectedPreset()">Load Preset</button>
+      </div>
+    </div>
+
+    <div class="mapping-headers">
+      <span>Type</span>
+      <span>Input (X-Input)</span>
+      <span>OpenSpace Lua Command</span>
+      <span>Min</span>
+      <span>Max</span>
+      <span style="text-align:right;">Input</span>
+      <span></span>
+    </div>
+    <div id="mappingsContainer"></div>
+
+    <div class="btn-group">
+      <button class="btn btn-primary" onclick="addMappingRow()">+ Add Control Mapping</button>
+      <button class="btn" onclick="saveToLocalStorage()">Save Configuration</button>
+      <button class="btn" onclick="exportConfig()">Export JSON</button>
+      <button class="btn" onclick="document.getElementById('fileInput').click()">Import JSON</button>
+      <input type="file" id="fileInput" accept=".json" onchange="importConfig(event)">
+    </div>
+  </div>
+
+  <script>
+    // --- Standard X-Input Labels for 8BitDo Ultimate 2.4G ---
+    const AXIS_LABELS = {
+      '0': 'Axis 0 (LS Left/Right)',
+      '1': 'Axis 1 (LS Up/Down)',
+      '2': 'Axis 2 (RS Left/Right)',
+      '3': 'Axis 3 (RS Up/Down)'
+    };
+
+    const BUTTON_LABELS = {
+      '0':  'Btn 0 (A)',
+      '1':  'Btn 1 (B)',
+      '2':  'Btn 2 (X)',
+      '3':  'Btn 3 (Y)',
+      '4':  'Btn 4 (LB)',
+      '5':  'Btn 5 (RB)',
+      '6':  'Btn 6 (LT Analog)',
+      '7':  'Btn 7 (RT Analog)',
+      '8':  'Btn 8 (View / -)',
+      '9':  'Btn 9 (Menu / +)',
+      '10': 'Btn 10 (L3 Click)',
+      '11': 'Btn 11 (R3 Click)',
+      '12': 'Btn 12 (D-Pad Up)',
+      '13': 'Btn 13 (D-Pad Down)',
+      '14': 'Btn 14 (D-Pad Left)',
+      '15': 'Btn 15 (D-Pad Right)',
+      '16': 'Btn 16 (Home)'
+    };
+
+    // --- Common Face/Bumper Buttons Shared Across Presets ---
+    const COMMON_BUTTONS = [
+      { type: 'Button', num: '5',  luaTemplate: "openspace.time.setTime(openspace.time.advancedTime(openspace.time.UTC(), 3600))",  min: '0', max: '1' },
+      { type: 'Button', num: '4',  luaTemplate: "openspace.time.setTime(openspace.time.advancedTime(openspace.time.UTC(), -3600))", min: '0', max: '1' },
+      { type: 'Button', num: '0',  luaTemplate: "openspace.time.togglePause()",        min: '0', max: '1' },
+      { type: 'Button', num: '1',  luaTemplate: "openspace.navigation.zoomToFocus(5)", min: '0', max: '1' },
+      { type: 'Button', num: '2',  luaTemplate: "openspace.navigation.flyTo('Moon')",  min: '0', max: '1' },
+      { type: 'Button', num: '3',  luaTemplate: "openspace.navigation.flyTo('Earth')", min: '0', max: '1' },
+      { type: 'Button', num: '9',  luaTemplate: "openspace.time.setDeltaTime(1)",      min: '0', max: '1' },
+      { type: 'Button', num: '11', luaTemplate: "openspace.navigation.zoomToFocus(5)", min: '0', max: '1' }
+    ];
+
+    // --- Low-Gain Rig Presets (Scaled for 60Hz Polling) ---
+    const PRESETS = {
+      // Option 1: 3rd-Person Orbit (Right stick orbits, Left stick Y zooms in/out, Triggers roll)
+      orbital: [
+        { type: 'Axis',    num: '2', luaTemplate: "openspace.navigation.addGlobalRotation({VALUE}, 0)", min: '-1.5', max: '1.5' },
+        { type: 'Axis',    num: '3', luaTemplate: "openspace.navigation.addGlobalRotation(0, {VALUE})", min: '-1.5', max: '1.5' },
+        { type: 'Axis',    num: '1', luaTemplate: "openspace.navigation.addTruckMovement(-{VALUE})",    min: '-2.0', max: '2.0' },
+        { type: 'Axis',    num: '0', luaTemplate: "openspace.navigation.addGlobalRoll({VALUE})",        min: '-1.0', max: '1.0' },
+        { type: 'Trigger', num: '7', luaTemplate: "openspace.navigation.addGlobalRoll({VALUE})",        min: '0',    max: '1.5' },
+        { type: 'Trigger', num: '6', luaTemplate: "openspace.navigation.addGlobalRoll(-{VALUE})",       min: '0',    max: '1.5' },
+        ...COMMON_BUTTONS
+      ],
+
+      // Option 2: Free-Fly Spaceship (Right stick looks around, Triggers throttle, LS X barrel rolls)
+      freefly: [
+        { type: 'Axis',    num: '2', luaTemplate: "openspace.navigation.addLocalRotation({VALUE}, 0)",  min: '-1.0', max: '1.0' },
+        { type: 'Axis',    num: '3', luaTemplate: "openspace.navigation.addLocalRotation(0, {VALUE})",  min: '-1.0', max: '1.0' },
+        { type: 'Axis',    num: '0', luaTemplate: "openspace.navigation.addLocalRoll({VALUE})",         min: '-1.2', max: '1.2' },
+        { type: 'Axis',    num: '1', luaTemplate: "openspace.navigation.addTruckMovement(-{VALUE})",    min: '-1.5', max: '1.5' },
+        { type: 'Trigger', num: '7', luaTemplate: "openspace.navigation.addTruckMovement({VALUE})",     min: '0',    max: '4.0' },
+        { type: 'Trigger', num: '6', luaTemplate: "openspace.navigation.addTruckMovement(-{VALUE})",    min: '0',    max: '4.0' },
+        ...COMMON_BUTTONS
+      ],
+
+      // Classic Default
+      classic: [
+        { type: 'Axis',    num: '0', luaTemplate: "openspace.navigation.addGlobalRotation({VALUE}, 0)", min: '-1.5', max: '1.5' },
+        { type: 'Axis',    num: '1', luaTemplate: "openspace.navigation.addGlobalRotation(0, {VALUE})", min: '-1.5', max: '1.5' },
+        { type: 'Axis',    num: '2', luaTemplate: "openspace.navigation.addGlobalRoll({VALUE})",        min: '-1.5', max: '1.5' },
+        { type: 'Trigger', num: '7', luaTemplate: "openspace.navigation.addTruckMovement({VALUE})",     min: '0',    max: '3.0' },
+        { type: 'Trigger', num: '6', luaTemplate: "openspace.navigation.addTruckMovement(-{VALUE})",    min: '0',    max: '3.0' },
+        ...COMMON_BUTTONS
+      ]
+    };
+
+    function applySelectedPreset() {
+      const presetKey = document.getElementById('presetSelect').value;
+      const preset = PRESETS[presetKey] || PRESETS.orbital;
+      document.getElementById('mappingsContainer').innerHTML = '';
+      activeMappings.length = 0;
+      preset.forEach(item => addMappingRow(item));
+    }
+
+    // --- Reference Example Categories & Commands ---
+    const EXAMPLE_CATEGORIES = [
+      { id: 'all', label: 'All' },
+      { id: 'movement', label: 'Camera Movement' },
+      { id: 'time', label: 'Time' },
+      { id: 'navigation', label: 'Destinations' },
+      { id: 'scene', label: 'Scene Properties' }
+    ];
+
+    const EXAMPLE_COMMANDS = [
+      { category: 'navigation', label: 'Fly to Moon', type: 'Button', num: '2', min: '0', max: '1', lua: "openspace.navigation.flyTo('Moon')" },
+      { category: 'navigation', label: 'Fly to Earth', type: 'Button', num: '3', min: '0', max: '1', lua: "openspace.navigation.flyTo('Earth')" },
+      { category: 'navigation', label: 'Central Park (10 km)', type: 'Button', num: '12', min: '0', max: '1', lua: "openspace.navigation.flyToGeo('Earth', 40.7829, -73.9654, 10000)" },
+      { category: 'movement', label: 'Truck Forward (RT)', type: 'Trigger', num: '7', min: '0', max: '3.0', lua: "openspace.navigation.addTruckMovement({VALUE})" },
+      { category: 'movement', label: 'Truck Backward (LT)', type: 'Trigger', num: '6', min: '0', max: '3.0', lua: "openspace.navigation.addTruckMovement(-{VALUE})" },
+      { category: 'movement', label: 'Global Orbit X (RS)', type: 'Axis', num: '2', min: '-1.5', max: '1.5', lua: "openspace.navigation.addGlobalRotation({VALUE}, 0)" },
+      { category: 'movement', label: 'Global Orbit Y (RS)', type: 'Axis', num: '3', min: '-1.5', max: '1.5', lua: "openspace.navigation.addGlobalRotation(0, {VALUE})" },
+      { category: 'movement', label: 'Local Yaw (RS X)', type: 'Axis', num: '2', min: '-1.0', max: '1.0', lua: "openspace.navigation.addLocalRotation({VALUE}, 0)" },
+      { category: 'movement', label: 'Local Pitch (RS Y)', type: 'Axis', num: '3', min: '-1.0', max: '1.0', lua: "openspace.navigation.addLocalRotation(0, {VALUE})" },
+      { category: 'movement', label: 'Local Barrel Roll (LS X)', type: 'Axis', num: '0', min: '-1.2', max: '1.2', lua: "openspace.navigation.addLocalRoll({VALUE})" },
+      { category: 'movement', label: 'Global Roll', type: 'Axis', num: '0', min: '-1.0', max: '1.0', lua: "openspace.navigation.addGlobalRoll({VALUE})" },
+      { category: 'movement', label: 'Zoom to Focus (B)', type: 'Button', num: '1', min: '0', max: '1', lua: "openspace.navigation.zoomToFocus(5)" },
+      { category: 'time', label: 'Toggle Play / Pause (A)', type: 'Button', num: '0', min: '0', max: '1', lua: "openspace.time.togglePause()" },
+      { category: 'time', label: 'Real-Time Speed 1x (+)', type: 'Button', num: '9', min: '0', max: '1', lua: "openspace.time.setDeltaTime(1)" },
+      { category: 'time', label: 'Step Forward +1 hr (RB)', type: 'Button', num: '5', min: '0', max: '1', lua: "openspace.time.setTime(openspace.time.advancedTime(openspace.time.UTC(), 3600))" },
+      { category: 'time', label: 'Step Backward -1 hr (LB)', type: 'Button', num: '4', min: '0', max: '1', lua: "openspace.time.setTime(openspace.time.advancedTime(openspace.time.UTC(), -3600))" },
+      { category: 'scene', label: 'Earth VIIRS Opacity', type: 'Trigger', num: '7', min: '0.0', max: '1.0', lua: "openspace.setPropertyValueSingle('Scene.Earth.Renderable.Layers.ColorLayers.ESRI_VIIRS_Combo.Opacity', {VALUE})" }
+    ];
+
+    let activeExampleFilter = 'all';
+
+    function renderCategoryTabs() {
+      const tabBar = document.getElementById('exampleTabs');
+      tabBar.innerHTML = '';
+      EXAMPLE_CATEGORIES.forEach(cat => {
+        const count = cat.id === 'all'
+          ? EXAMPLE_COMMANDS.length
+          : EXAMPLE_COMMANDS.filter(c => c.category === cat.id).length;
+        const btn = document.createElement('button');
+        btn.className = `tab-btn ${activeExampleFilter === cat.id ? 'active' : ''}`;
+        btn.textContent = `${cat.label} (${count})`;
+        btn.onclick = () => {
+          activeExampleFilter = cat.id;
+          renderCategoryTabs();
+          renderReferenceCommands();
+        };
+        tabBar.appendChild(btn);
+      });
+    }
+
+    function renderReferenceCommands() {
+      const container = document.getElementById('referenceCommandsContainer');
+      container.innerHTML = '';
+      EXAMPLE_COMMANDS.forEach((item, idx) => {
+        if (activeExampleFilter !== 'all' && item.category !== activeExampleFilter) return;
+        const div = document.createElement('div');
+        div.className = 'ref-item';
+        div.innerHTML = `
+          <div class="ref-label">
+            <span>${item.label}</span>
+            <span class="ref-badge">${item.type} #${item.num}</span>
+          </div>
+          <div class="ref-code">${item.lua}</div>
+          <div class="ref-actions">
+            <button class="btn btn-sm" id="copyBtn_${idx}" onclick="copyExample(${idx})">Copy</button>
+            <button class="btn btn-primary btn-sm" onclick="useExample(${idx})">+ Map</button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function copyExample(idx) {
+      navigator.clipboard.writeText(EXAMPLE_COMMANDS[idx].lua).then(() => {
+        const btn = document.getElementById(`copyBtn_${idx}`);
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+      });
+    }
+
+    function useExample(idx) {
+      const ex = EXAMPLE_COMMANDS[idx];
+      addMappingRow({ type: ex.type, num: ex.num, luaTemplate: ex.lua, min: ex.min, max: ex.max });
+    }
+
+    // --- OpenSpace Connection Engine ---
+    let openspace = null;
+    let openspaceApiInstance = null;
+    let nativeSocket = null;
+    let isConnected = false;
+    let rowCounter = 0;
+    const activeMappings = [];
+    const rowTimers = {};
+
+    function updateStatus(connected, message) {
+      isConnected = connected;
+      const badge = document.getElementById('connection-badge');
+      badge.textContent = message;
+      badge.classList.toggle('connected', connected);
+    }
+
+    function initConnection() {
+      const host = document.getElementById('targetHost').value || 'localhost';
+      const port = document.getElementById('targetPort').value || '4682';
+
+      if (typeof window.openspaceApi === 'function') {
+        try {
+          const api = window.openspaceApi(host, port);
+          openspaceApiInstance = api;
+          api.onConnect(async () => {
+            try {
+              openspace = await api.library();
+              updateStatus(true, `Connected (API Port ${port})`);
+            } catch (err) {
+              initNativeWebSocket(host, port);
+            }
+          });
+          api.onDisconnect(() => updateStatus(false, 'Disconnected from OpenSpace'));
+          api.connect();
+          return;
+        } catch (e) {
+          console.warn("Library connection attempt failed:", e);
+        }
+      }
+      initNativeWebSocket(host, port);
+    }
+
+    function initNativeWebSocket(host, port) {
+      try {
+        nativeSocket = new WebSocket(`ws://${host}:${port}/`);
+        nativeSocket.onopen = () => updateStatus(true, `Connected (Native WS Port ${port})`);
+        nativeSocket.onclose = () => updateStatus(false, 'Disconnected from OpenSpace');
+        nativeSocket.onerror = () => updateStatus(false, 'Connection Error');
+      } catch (err) {
+        console.error("Failed to construct WebSocket:", err);
+      }
+    }
+
+    function sendLuaCommand(luaScript) {
+      if (!isConnected) return false;
+      if (openspaceApiInstance && typeof openspaceApiInstance.executeLuaScript === 'function') {
+        openspaceApiInstance.executeLuaScript(luaScript);
+        return true;
+      }
+      if (openspace) {
+        try {
+          const jsFriendly = luaScript.replace(/^openspace\./, '').replace(/\{([^{}]+)\}/g, '[$1]');
+          eval(`openspace.${jsFriendly}`);
+          return true;
+        } catch (e) {
+          console.warn("JS proxy eval failed:", e, luaScript);
+        }
+      }
+      if (nativeSocket && nativeSocket.readyState === WebSocket.OPEN) {
+        nativeSocket.send(JSON.stringify({ topic: 0, type: "luascript", payload: { script: luaScript } }));
+        return true;
+      }
+      return false;
+    }
+
+    // --- Visual Feedback ---
+    function triggerRowFeedback(rowId, typeStr, displayPct) {
+      const row = document.getElementById(`row_${rowId}`);
+      const fill = document.getElementById(`fill_${rowId}`);
+      const readout = document.getElementById(`readout_${rowId}`);
+      if (!row || !fill) return;
+
+      if (!rowTimers[rowId]) rowTimers[rowId] = {};
+      clearTimeout(rowTimers[rowId].glow);
+      clearTimeout(rowTimers[rowId].fade);
+
+      row.classList.add('active-glow');
+
+      if (typeStr === 'Button') {
+        row.classList.add('btn-flash');
+        fill.style.transition = 'none';
+        fill.style.width = '100%';
+        if (readout) readout.textContent = 'HIT';
+        void fill.offsetWidth;
+        rowTimers[rowId].fade = setTimeout(() => {
+          fill.style.transition = 'width 0.45s cubic-bezier(0.22, 1, 0.36, 1)';
+          fill.style.width = '0%';
+          if (readout) readout.textContent = '0%';
+        }, 60);
+        rowTimers[rowId].glow = setTimeout(() => row.classList.remove('active-glow', 'btn-flash'), 400);
+      } else {
+        row.classList.remove('btn-flash');
+        fill.style.transition = 'width 0.05s linear';
+        fill.style.width = `${Math.min(100, Math.abs(displayPct))}%`;
+        if (readout) readout.textContent = `${Math.round(displayPct)}%`;
+        rowTimers[rowId].glow = setTimeout(() => row.classList.remove('active-glow'), 180);
+      }
+    }
+
+    // --- Gamepad Polling Loop ---
+    const prevButtonStates = {};
+
+    window.addEventListener('gamepadconnected', refreshGamepadList);
+    window.addEventListener('gamepaddisconnected', refreshGamepadList);
+
+    function refreshGamepadList() {
+      const pads = Array.from(navigator.getGamepads ? navigator.getGamepads() : []).filter(Boolean);
+      const select = document.getElementById('gamepadSelect');
+      document.getElementById('deviceCount').textContent = pads.length;
+      if (!pads.length) {
+        select.innerHTML = '<option>Press any button on controller...</option>';
+        return;
+      }
+      select.innerHTML = pads.map(p => `<option value="${p.index}">[#${p.index}] ${p.id}</option>`).join('');
+    }
+
+    function pollGamepads() {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const selectedIdx = parseInt(document.getElementById('gamepadSelect').value, 10);
+      const pad = (!isNaN(selectedIdx) && pads[selectedIdx]) ? pads[selectedIdx] : Array.from(pads).find(Boolean);
+
+      if (pad) {
+        if (document.getElementById('deviceCount').textContent === '0') refreshGamepadList();
+
+        const deadzone = parseFloat(document.getElementById('deadzoneSlider').value) || 0.08;
+        const globalGain = parseFloat(document.getElementById('globalGainSlider').value) || 0.50;
+        const monitor = document.getElementById('lastGamepadSignal');
+
+        // Process Digital Buttons (rising edge)
+        pad.buttons.forEach((btn, idx) => {
+          const key = `${pad.index}_${idx}`;
+          const wasPressed = !!prevButtonStates[key];
+          const isPressed = btn.pressed;
+
+          if (isPressed && !wasPressed) {
+            monitor.value = `Button #${idx} (${BUTTON_LABELS[idx] || 'Btn ' + idx}) | Pressed`;
+            activeMappings
+              .filter(m => m.type === 'Button' && String(m.num) === String(idx))
+              .forEach(m => {
+                sendLuaCommand(m.luaTemplate.replace(/\{VALUE\}/g, '1'));
+                triggerRowFeedback(m.rowId, 'Button', 100);
+              });
+          }
+          prevButtonStates[key] = isPressed;
+
+          // Process Analog Triggers (LT=6, RT=7)
+          if (btn.value > deadzone) {
+            monitor.value = `Trigger #${idx} | Value: ${btn.value.toFixed(2)}`;
+            activeMappings
+              .filter(m => m.type === 'Trigger' && String(m.num) === String(idx))
+              .forEach(m => {
+                const minVal = parseFloat(m.min) || 0;
+                const maxVal = parseFloat(m.max) || 1;
+                const scaled = (minVal + btn.value * (maxVal - minVal)) * globalGain;
+                sendLuaCommand(m.luaTemplate.replace(/\{VALUE\}/g, scaled.toFixed(4)));
+                triggerRowFeedback(m.rowId, 'Trigger', btn.value * 100);
+              });
+          } else {
+            activeMappings
+              .filter(m => m.type === 'Trigger' && String(m.num) === String(idx))
+              .forEach(m => {
+                const fill = document.getElementById(`fill_${m.rowId}`);
+                const readout = document.getElementById(`readout_${m.rowId}`);
+                if (fill && fill.style.width !== '0%') fill.style.width = '0%';
+                if (readout && readout.textContent !== '0%') readout.textContent = '0%';
+              });
+          }
+        });
+
+        // Process Analog Sticks (Axes)
+        pad.axes.forEach((rawVal, idx) => {
+          const absVal = Math.abs(rawVal);
+          if (absVal > deadzone) {
+            const norm = Math.sign(rawVal) * ((absVal - deadzone) / (1 - deadzone)); // -1.0 to +1.0
+            monitor.value = `Axis #${idx} (${AXIS_LABELS[idx] || 'Axis ' + idx}) | Norm: ${norm.toFixed(2)}`;
+            activeMappings
+              .filter(m => m.type === 'Axis' && String(m.num) === String(idx))
+              .forEach(m => {
+                const minVal = parseFloat(m.min) ?? -1;
+                const maxVal = parseFloat(m.max) ?? 1;
+                const t = (norm + 1) / 2;
+                const scaled = (minVal + t * (maxVal - minVal)) * globalGain;
+                sendLuaCommand(m.luaTemplate.replace(/\{VALUE\}/g, scaled.toFixed(4)));
+                triggerRowFeedback(m.rowId, 'Axis', norm * 100);
+              });
+          } else {
+            activeMappings
+              .filter(m => m.type === 'Axis' && String(m.num) === String(idx))
+              .forEach(m => {
+                const fill = document.getElementById(`fill_${m.rowId}`);
+                const readout = document.getElementById(`readout_${m.rowId}`);
+                if (fill && fill.style.width !== '0%') fill.style.width = '0%';
+                if (readout && readout.textContent !== '0%') readout.textContent = '0%';
+              });
+          }
+        });
+      }
+
+      requestAnimationFrame(pollGamepads);
+    }
+
+    // --- Dynamic UI Mapping Rows ---
+    function getInputOptionsHtml(type, selectedNum) {
+      const map = (type === 'Axis') ? AXIS_LABELS : BUTTON_LABELS;
+      return Object.entries(map)
+        .map(([k, label]) => `<option value="${k}" ${String(k) === String(selectedNum) ? 'selected' : ''}>${label}</option>`)
+        .join('');
+    }
+
+    function addMappingRow(data = null) {
+      rowCounter++;
+      const id = rowCounter;
+      const type = data?.type || 'Axis';
+      const num = data?.num ?? '0';
+
+      const container = document.getElementById('mappingsContainer');
+      const row = document.createElement('div');
+      row.className = 'mapping-row';
+      row.id = `row_${id}`;
+
+      row.innerHTML = `
+        <div class="row-fill" id="fill_${id}"></div>
+        <select id="type_${id}" onchange="onTypeChange(${id})">
+          <option value="Axis" ${type === 'Axis' ? 'selected' : ''}>Axis</option>
+          <option value="Trigger" ${type === 'Trigger' ? 'selected' : ''}>Trigger</option>
+          <option value="Button" ${type === 'Button' ? 'selected' : ''}>Button</option>
+        </select>
+        <select id="num_${id}" onchange="updateMapping(${id})">
+          ${getInputOptionsHtml(type, num)}
+        </select>
+        <input type="text" id="lua_${id}" placeholder="openspace.navigation.addTruckMovement({VALUE})" onchange="updateMapping(${id})">
+        <input type="number" id="min_${id}" step="0.1" value="${data ? data.min : '-1.5'}" onchange="updateMapping(${id})">
+        <input type="number" id="max_${id}" step="0.1" value="${data ? data.max : '1.5'}" onchange="updateMapping(${id})">
+        <span class="val-readout" id="readout_${id}">0%</span>
+        <button class="btn btn-danger" onclick="removeRow(${id})">✕</button>
+      `;
+
+      container.appendChild(row);
+      if (data?.luaTemplate) document.getElementById(`lua_${id}`).value = data.luaTemplate;
+      updateMapping(id);
+    }
+
+    function onTypeChange(id) {
+      const type = document.getElementById(`type_${id}`).value;
+      const numSelect = document.getElementById(`num_${id}`);
+      numSelect.innerHTML = getInputOptionsHtml(type, type === 'Trigger' ? '7' : '0');
+      updateMapping(id);
+    }
+
+    function updateMapping(id) {
+      const existingIdx = activeMappings.findIndex(m => m.rowId === id);
+      if (existingIdx > -1) activeMappings.splice(existingIdx, 1);
+
+      const type = document.getElementById(`type_${id}`).value;
+      const num = document.getElementById(`num_${id}`).value;
+      const luaTemplate = document.getElementById(`lua_${id}`).value;
+      const min = document.getElementById(`min_${id}`).value;
+      const max = document.getElementById(`max_${id}`).value;
+
+      if (luaTemplate) {
+        activeMappings.push({ rowId: id, type, num, luaTemplate, min, max });
+      }
+    }
+
+    function removeRow(id) {
+      const idx = activeMappings.findIndex(m => m.rowId === id);
+      if (idx > -1) activeMappings.splice(idx, 1);
+      const row = document.getElementById(`row_${id}`);
+      if (row) row.remove();
+    }
+
+    // --- Import / Export / Storage ---
+    function getSerializableMappings() {
+      return activeMappings.map(({ type, num, luaTemplate, min, max }) => ({ type, num, luaTemplate, min, max }));
+    }
+
+    function saveToLocalStorage() {
+      localStorage.setItem('openspace_8bitdo_mappings', JSON.stringify(getSerializableMappings()));
+      alert('Mappings saved to browser LocalStorage!');
+    }
+
+    function exportConfig() {
+      const blob = new Blob([JSON.stringify(getSerializableMappings(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'openspace-8bitdo-config.json';
+      a.click();
+    }
+
+    function importConfig(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const mappings = JSON.parse(ev.target.result);
+        document.getElementById('mappingsContainer').innerHTML = '';
+        activeMappings.length = 0;
+        (Array.isArray(mappings) ? mappings : []).forEach(m => addMappingRow(m));
+      };
+      reader.readAsText(file);
+    }
+
+    // --- Init ---
+    window.addEventListener('DOMContentLoaded', () => {
+      renderCategoryTabs();
+      renderReferenceCommands();
+
+      const saved = localStorage.getItem('openspace_8bitdo_mappings');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length) {
+            parsed.forEach(m => addMappingRow(m));
+          } else {
+            applySelectedPreset();
+          }
+        } catch {
+          applySelectedPreset();
+        }
+      } else {
+        applySelectedPreset();
+      }
+
+      initConnection();
+      requestAnimationFrame(pollGamepads);
+    });
+  </script>
+</body>
+</html>
