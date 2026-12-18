@@ -399,9 +399,8 @@
       { type: 'Button', num: '11', luaTemplate: "openspace.navigation.zoomToFocus(5)", min: '0', max: '1' }
     ];
 
-    // --- Low-Gain Rig Presets (Scaled for 60Hz Polling) ---
+    // --- Low-Gain Rig Presets ---
     const PRESETS = {
-      // Option 1: 3rd-Person Orbit (Right stick orbits, Left stick Y zooms in/out, Triggers roll)
       orbital: [
         { type: 'Axis',    num: '2', luaTemplate: "openspace.navigation.addGlobalRotation({VALUE}, 0)", min: '-1.5', max: '1.5' },
         { type: 'Axis',    num: '3', luaTemplate: "openspace.navigation.addGlobalRotation(0, {VALUE})", min: '-1.5', max: '1.5' },
@@ -411,8 +410,6 @@
         { type: 'Trigger', num: '6', luaTemplate: "openspace.navigation.addGlobalRoll(-{VALUE})",       min: '0',    max: '1.5' },
         ...COMMON_BUTTONS
       ],
-
-      // Option 2: Free-Fly Spaceship (Right stick looks around, Triggers throttle, LS X barrel rolls)
       freefly: [
         { type: 'Axis',    num: '2', luaTemplate: "openspace.navigation.addLocalRotation({VALUE}, 0)",  min: '-1.0', max: '1.0' },
         { type: 'Axis',    num: '3', luaTemplate: "openspace.navigation.addLocalRotation(0, {VALUE})",  min: '-1.0', max: '1.0' },
@@ -422,8 +419,6 @@
         { type: 'Trigger', num: '6', luaTemplate: "openspace.navigation.addTruckMovement(-{VALUE})",    min: '0',    max: '4.0' },
         ...COMMON_BUTTONS
       ],
-
-      // Classic Default
       classic: [
         { type: 'Axis',    num: '0', luaTemplate: "openspace.navigation.addGlobalRotation({VALUE}, 0)", min: '-1.5', max: '1.5' },
         { type: 'Axis',    num: '1', luaTemplate: "openspace.navigation.addGlobalRotation(0, {VALUE})", min: '-1.5', max: '1.5' },
@@ -527,6 +522,21 @@
       addMappingRow({ type: ex.type, num: ex.num, luaTemplate: ex.lua, min: ex.min, max: ex.max });
     }
 
+    // --- Safe Lua Command Formatter (Fixes '--' Comment Syntax Error) ---
+    function formatLuaCommand(template, numericValue) {
+      const safeNum = Number.isFinite(numericValue) ? numericValue : 0;
+      const negFormatted = (-safeNum).toFixed(4);
+      const posFormatted = safeNum.toFixed(4);
+
+      // Replace -{VALUE} numerically first so negative numbers never produce '--0.248'
+      let cmd = template.replace(/-\s*\{VALUE\}/g, negFormatted);
+      cmd = cmd.replace(/\{VALUE\}/g, posFormatted);
+
+      // Extra safeguard: normalize any accidental double-minus before digits to a positive number
+      cmd = cmd.replace(/--(\d+(?:\.\d+)?)/g, '$1');
+      return cmd;
+    }
+
     // --- OpenSpace Connection Engine ---
     let openspace = null;
     let openspaceApiInstance = null;
@@ -536,6 +546,10 @@
     const activeMappings = [];
     const rowTimers = {};
 
+    // Throttle continuous axis/trigger sends to avoid flooding ServerModule topics
+    const SEND_INTERVAL_MS = 33; // ~30Hz max per mapping row
+    const lastSentByRow = {};
+
     function updateStatus(connected, message) {
       isConnected = connected;
       const badge = document.getElementById('connection-badge');
@@ -543,7 +557,21 @@
       badge.classList.toggle('connected', connected);
     }
 
+    function cleanupConnections() {
+      if (nativeSocket) {
+        try { nativeSocket.close(); } catch {}
+        nativeSocket = null;
+      }
+      if (openspaceApiInstance && typeof openspaceApiInstance.disconnect === 'function') {
+        try { openspaceApiInstance.disconnect(); } catch {}
+      }
+      openspaceApiInstance = null;
+      openspace = null;
+      updateStatus(false, 'Disconnected');
+    }
+
     function initConnection() {
+      cleanupConnections();
       const host = document.getElementById('targetHost').value || 'localhost';
       const port = document.getElementById('targetPort').value || '4682';
 
@@ -582,10 +610,26 @@
 
     function sendLuaCommand(luaScript) {
       if (!isConnected) return false;
+
+      // Pass shouldReturn = false so openspace-api-js does NOT open a persistent response topic per command
       if (openspaceApiInstance && typeof openspaceApiInstance.executeLuaScript === 'function') {
-        openspaceApiInstance.executeLuaScript(luaScript);
+        openspaceApiInstance.executeLuaScript(luaScript, false);
         return true;
       }
+
+      if (nativeSocket && nativeSocket.readyState === WebSocket.OPEN) {
+        nativeSocket.send(JSON.stringify({
+          topic: 0,
+          type: "luascript",
+          payload: {
+            script: luaScript,
+            shouldBeSynchronized: true,
+            sendReturnValue: false
+          }
+        }));
+        return true;
+      }
+
       if (openspace) {
         try {
           const jsFriendly = luaScript.replace(/^openspace\./, '').replace(/\{([^{}]+)\}/g, '[$1]');
@@ -595,8 +639,13 @@
           console.warn("JS proxy eval failed:", e, luaScript);
         }
       }
-      if (nativeSocket && nativeSocket.readyState === WebSocket.OPEN) {
-        nativeSocket.send(JSON.stringify({ topic: 0, type: "luascript", payload: { script: luaScript } }));
+      return false;
+    }
+
+    function canSendNow(rowId, now) {
+      const prev = lastSentByRow[rowId] || 0;
+      if (now - prev >= SEND_INTERVAL_MS) {
+        lastSentByRow[rowId] = now;
         return true;
       }
       return false;
@@ -661,6 +710,7 @@
       if (pad) {
         if (document.getElementById('deviceCount').textContent === '0') refreshGamepadList();
 
+        const now = performance.now();
         const deadzone = parseFloat(document.getElementById('deadzoneSlider').value) || 0.08;
         const globalGain = parseFloat(document.getElementById('globalGainSlider').value) || 0.50;
         const monitor = document.getElementById('lastGamepadSignal');
@@ -676,7 +726,7 @@
             activeMappings
               .filter(m => m.type === 'Button' && String(m.num) === String(idx))
               .forEach(m => {
-                sendLuaCommand(m.luaTemplate.replace(/\{VALUE\}/g, '1'));
+                sendLuaCommand(formatLuaCommand(m.luaTemplate, 1));
                 triggerRowFeedback(m.rowId, 'Button', 100);
               });
           }
@@ -691,7 +741,9 @@
                 const minVal = parseFloat(m.min) || 0;
                 const maxVal = parseFloat(m.max) || 1;
                 const scaled = (minVal + btn.value * (maxVal - minVal)) * globalGain;
-                sendLuaCommand(m.luaTemplate.replace(/\{VALUE\}/g, scaled.toFixed(4)));
+                if (canSendNow(m.rowId, now)) {
+                  sendLuaCommand(formatLuaCommand(m.luaTemplate, scaled));
+                }
                 triggerRowFeedback(m.rowId, 'Trigger', btn.value * 100);
               });
           } else {
@@ -719,7 +771,9 @@
                 const maxVal = parseFloat(m.max) ?? 1;
                 const t = (norm + 1) / 2;
                 const scaled = (minVal + t * (maxVal - minVal)) * globalGain;
-                sendLuaCommand(m.luaTemplate.replace(/\{VALUE\}/g, scaled.toFixed(4)));
+                if (canSendNow(m.rowId, now)) {
+                  sendLuaCommand(formatLuaCommand(m.luaTemplate, scaled));
+                }
                 triggerRowFeedback(m.rowId, 'Axis', norm * 100);
               });
           } else {
@@ -804,6 +858,7 @@
     function removeRow(id) {
       const idx = activeMappings.findIndex(m => m.rowId === id);
       if (idx > -1) activeMappings.splice(idx, 1);
+      delete lastSentByRow[id];
       const row = document.getElementById(`row_${id}`);
       if (row) row.remove();
     }
