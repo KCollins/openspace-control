@@ -163,15 +163,9 @@
       user-select: none;
       box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), inset 0 0 40px rgba(57, 197, 207, 0.08);
     }
-    body.ridiculous-needle-mode header {
-      display: none;
-    }
-    body.ridiculous-needle-mode #ridiculous-spice-takeover {
-      display: flex;
-    }
-    body.ridiculous-needle-mode #spice-meter-card {
-      display: none;
-    }
+    body.ridiculous-needle-mode header { display: none; }
+    body.ridiculous-needle-mode #ridiculous-spice-takeover { display: flex; }
+    body.ridiculous-needle-mode #spice-meter-card { display: none; }
     .takeover-top-strip {
       width: 100%;
       display: flex;
@@ -253,32 +247,15 @@
       user-select: none;
       transition: background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
     }
-    #spice-meter-card:hover {
-      box-shadow: 0 0 0 1px rgba(88, 166, 255, 0.45);
-    }
-    #spice-meter-card.inactive {
-      background: #12151a;
-      border-color: #262b33;
-    }
+    #spice-meter-card:hover { box-shadow: 0 0 0 1px rgba(88, 166, 255, 0.45); }
+    #spice-meter-card.inactive { background: #12151a; border-color: #262b33; }
     #spice-meter-card.inactive .spice-title,
     #spice-meter-card.inactive .spice-end-minty,
     #spice-meter-card.inactive .spice-end-spicy,
-    #spice-meter-card.inactive #spice-readout {
-      color: #6e7681;
-    }
-    #spice-meter-card.inactive .spice-track {
-      background: #2b313a;
-      border-color: #363d47;
-    }
-    #spice-meter-card.inactive #spice-dot {
-      background: #6e7681;
-      border-color: #161b22;
-      box-shadow: none;
-    }
-    #spice-meter-card.active {
-      background: #161b22;
-      border-color: #39c5cf;
-    }
+    #spice-meter-card.inactive #spice-readout { color: #6e7681; }
+    #spice-meter-card.inactive .spice-track { background: #2b313a; border-color: #363d47; }
+    #spice-meter-card.inactive #spice-dot { background: #6e7681; border-color: #161b22; box-shadow: none; }
+    #spice-meter-card.active { background: #161b22; border-color: #39c5cf; }
     .spice-header-row {
       display: inline-flex;
       align-items: center;
@@ -289,12 +266,7 @@
       flex-shrink: 0;
       min-width: 225px;
     }
-    .spice-title {
-      font-weight: 600;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-      color: #c9d1d9;
-    }
+    .spice-title { font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: #c9d1d9; }
     #spice-readout {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-variant-numeric: tabular-nums;
@@ -310,16 +282,8 @@
       font-weight: 600;
       min-width: 0;
     }
-    .spice-end-minty {
-      color: #56d4dd;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .spice-end-spicy {
-      color: #ff7b72;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
+    .spice-end-minty { color: #56d4dd; white-space: nowrap; flex-shrink: 0; }
+    .spice-end-spicy { color: #ff7b72; white-space: nowrap; flex-shrink: 0; }
     .spice-track {
       position: relative;
       flex: 1;
@@ -352,12 +316,7 @@
     }
 
     /* --- Profile Source Pill, Axis Switch & Single Cache Loader --- */
-    #profile-source-bar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
+    #profile-source-bar { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .axis-mode-group {
       display: inline-flex;
       align-items: center;
@@ -386,15 +345,8 @@
       cursor: pointer;
       transition: background 0.15s ease, color 0.15s ease;
     }
-    .axis-mode-btn:hover {
-      color: #c9d1d9;
-      background: rgba(48, 54, 61, 0.4);
-    }
-    .axis-mode-btn.active {
-      background: #1f6feb;
-      color: #ffffff;
-      font-weight: 600;
-    }
+    .axis-mode-btn:hover { color: #c9d1d9; background: rgba(48, 54, 61, 0.4); }
+    .axis-mode-btn.active { background: #1f6feb; color: #ffffff; font-weight: 600; }
     #profile-source-pill {
       font-size: 0.71rem;
       padding: 2px 9px;
@@ -410,14 +362,8 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    #profile-source-pill.live {
-      border-color: #238636;
-      color: #56d364;
-    }
-    #profile-source-pill.fallback {
-      border-color: #6e7681;
-      color: #9da7b3;
-    }
+    #profile-source-pill.live { border-color: #238636; color: #56d364; }
+    #profile-source-pill.fallback { border-color: #6e7681; color: #9da7b3; }
     #load-cache-btn {
       font-size: 0.71rem;
       padding: 3px 9px;
@@ -430,10 +376,7 @@
       flex-shrink: 0;
       transition: border-color 0.15s ease, color 0.15s ease;
     }
-    #load-cache-btn:hover {
-      border-color: #58a6ff;
-      color: #58a6ff;
-    }
+    #load-cache-btn:hover { border-color: #58a6ff; color: #58a6ff; }
 
     /* --- Bottom Control & Readout Deck --- */
     #control-deck {
@@ -450,7 +393,7 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       min-height: 26px;
     }
     .legend-section {
@@ -481,26 +424,11 @@
       user-select: none;
       transition: all 0.15s ease;
     }
-    .toggle-btn:hover {
-      border-color: #58a6ff;
-    }
-    .toggle-btn.inactive {
-      opacity: 0.38;
-      background: #0d1117;
-      text-decoration: line-through;
-    }
-    .swatch {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      display: inline-block;
-      flex-shrink: 0;
-    }
-    .swatch.line {
-      width: 12px;
-      height: 3px;
-      border-radius: 2px;
-    }
+    .toggle-btn:hover { border-color: #58a6ff; }
+    .toggle-btn.inactive { opacity: 0.38; background: #0d1117; text-decoration: line-through; }
+    .swatch { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .swatch.line { width: 12px; height: 3px; border-radius: 2px; }
+    .swatch.dashed { width: 12px; height: 0; border-top: 2px dashed; border-radius: 0; }
 
     /* --- Taller Hover Readout Box --- */
     #readout-panel {
@@ -525,17 +453,8 @@
       flex-shrink: 0;
       line-height: 1.4;
     }
-    #cursor-coords strong {
-      color: #c9d1d9;
-      font-weight: 600;
-    }
-    #hovered-items {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      padding: 2px 0;
-    }
+    #cursor-coords strong { color: #c9d1d9; font-weight: 600; }
+    #hovered-items { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0; }
     .phenom-pill {
       padding: 3px 9px;
       border-radius: 5px;
@@ -545,16 +464,12 @@
       border: 1px solid transparent;
       white-space: nowrap;
     }
-    .placeholder-text {
-      color: #6e7681;
-      font-style: italic;
-      font-size: 0.75rem;
-    }
+    .placeholder-text { color: #6e7681; font-style: italic; font-size: 0.75rem; }
   </style>
 </head>
 <body>
 
-  <!-- RIDICULOUS ANALOG SPICE TACHOMETER TAKEOVER (Double-click spice meter to toggle!) -->
+  <!-- RIDICULOUS ANALOG SPICE TACHOMETER TAKEOVER -->
   <section id="ridiculous-spice-takeover" title="Double-click anywhere on this dial to return to normal header">
     <div class="takeover-top-strip">
       <span class="takeover-badge" id="takeover-geo-readout">0.00°N, 0.00°E | Alt: 300 km</span>
@@ -580,16 +495,14 @@
       </div>
     </div>
     <div class="header-geo-row">
-      <div id="geo-badge" title="Camera Geolocation &amp; Ocean Depth">
+      <div id="geo-badge" title="Camera Geolocation &amp; Ocean Depth (WGS84 Ellipsoid)">
         0.00°N, 0.00°E | Alt: 300 km
       </div>
     </div>
   </header>
 
   <div id="profile-container">
-    <!-- Dedicated Header Bar Above Vertical Ocean Profiles -->
     <div id="profile-top-bar">
-      <!-- Full-Width TEOS-10 / Flament Spiciness Box (Double-click for Ridiculous Needle Takeover!) -->
       <div id="spice-meter-card" class="inactive" title="Double-click for Ridiculous Spice Needle Mode! (TEOS-10 / Flament 2002 Spiciness π)">
         <div class="spice-header-row">
           <span class="spice-title">Spiciness (π):</span>
@@ -605,7 +518,6 @@
         </div>
       </div>
 
-      <!-- Depth Axis Switcher & Data Source Controls -->
       <div id="profile-controls-row">
         <div class="axis-mode-group" title="Switch Ocean Depth Y-Axis Scaling">
           <span class="axis-mode-label">Y-Axis:</span>
@@ -653,6 +565,30 @@
           Vert. Vel w (mm/s)
         </button>
       </div>
+
+      <div class="legend-section" id="horizon-toggles">
+        <span class="legend-label">Depth Horizons:</span>
+        <button class="toggle-btn" data-horizon="mld">
+          <span class="swatch dashed" style="border-color: #7ee787;"></span>
+          MLD
+        </button>
+        <button class="toggle-btn" data-horizon="thermocline">
+          <span class="swatch dashed" style="border-color: #ffa657;"></span>
+          Thermocline
+        </button>
+        <button class="toggle-btn" data-horizon="omz">
+          <span class="swatch dashed" style="border-color: #bc8cff;"></span>
+          OMZ
+        </button>
+        <button class="toggle-btn" data-horizon="lysocline">
+          <span class="swatch dashed" style="border-color: #79c0ff;"></span>
+          Lysocline
+        </button>
+        <button class="toggle-btn" data-horizon="ccd">
+          <span class="swatch dashed" style="border-color: #f778ba;"></span>
+          CCD
+        </button>
+      </div>
     </div>
 
     <div id="readout-panel">
@@ -665,7 +601,7 @@
 
   <script>
     // =========================================================================
-    // 1. ENGINE, OPENSPACE SPHERICAL EARTH GEODESY & SYNC STATE
+    // 1. ENGINE, OPENSPACE WGS84 ELLIPSOID GEODESY & SYNC STATE
     // =========================================================================
     let currentPort = 4682;
     let openspaceApiInstance = null;
@@ -679,7 +615,9 @@
     let userClickTimer = null;
     let isUserInteracting = false;
 
-    const EARTH_SPHERE_R = 6378137.0;
+    // Matches ocean_earth.asset WGS84 ellipsoid parameters exactly
+    const WGS84_A = 6378137.0;
+    const WGS84_B = 6356752.314245;
     const DEM_EXAGGERATION = 1.0;
 
     let cameraGeo = {
@@ -694,6 +632,16 @@
       anchor: "Earth",
       rawNavState: null
     };
+
+    function wgs84SeaLevelRadius(latRad) {
+      const cosLat = Math.cos(latRad);
+      const sinLat = Math.sin(latRad);
+      const a2c = WGS84_A * WGS84_A * cosLat;
+      const b2s = WGS84_B * WGS84_B * sinLat;
+      const ac = WGS84_A * cosLat;
+      const bs = WGS84_B * sinLat;
+      return Math.sqrt((a2c * a2c + b2s * b2s) / (ac * ac + bs * bs));
+    }
 
     function formatDistance(meters) {
       if (meters >= 1e9) return (meters / 1e9).toFixed(1) + "M km";
@@ -732,17 +680,18 @@
       if (r === 0) return null;
       const latRad = Math.asin(Math.max(-1.0, Math.min(1.0, z / r)));
       const lonRad = Math.atan2(y, x);
+      const seaLevelR = wgs84SeaLevelRadius(latRad);
       return {
         lat: (latRad * 180) / Math.PI,
         lon: (lonRad * 180) / Math.PI,
-        altitude: r - EARTH_SPHERE_R
+        altitude: r - seaLevelR
       };
     }
 
     function sphericalGeoToCartesian(latDeg, lonDeg, radialOffsetMeters) {
       const latRad = (latDeg * Math.PI) / 180.0;
       const lonRad = (lonDeg * Math.PI) / 180.0;
-      const r = EARTH_SPHERE_R + radialOffsetMeters;
+      const r = wgs84SeaLevelRadius(latRad) + radialOffsetMeters;
       const cosLat = Math.cos(latRad);
       return [
         r * cosLat * Math.cos(lonRad),
@@ -794,31 +743,18 @@
       }
 
       if (rawRadialOffset >= 0) {
-        return {
-          altitude: rawRadialOffset,
-          depth: 0,
-          seafloorDepth,
-          isUnderground: false
-        };
+        return { altitude: rawRadialOffset, depth: 0, seafloorDepth, isUnderground: false };
       }
 
       const physicalDepth = Math.abs(rawRadialOffset) / DEM_EXAGGERATION;
       const isUnderground = typeof seafloorDepth === 'number' && seafloorDepth > 0 && physicalDepth > seafloorDepth;
-
-      return {
-        altitude: -physicalDepth,
-        depth: physicalDepth,
-        seafloorDepth,
-        isUnderground
-      };
+      return { altitude: -physicalDepth, depth: physicalDepth, seafloorDepth, isUnderground };
     }
 
     function getConfiguredPort() {
       const input = document.getElementById('port-input');
       const parsed = parseInt(input.value, 10);
-      if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) {
-        return parsed;
-      }
+      if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) return parsed;
       input.value = currentPort;
       return currentPort;
     }
@@ -871,7 +807,6 @@
       syncBadge.classList.toggle('active', active);
     }
 
-    // --- Reverse Sync Loop (Camera Geolocation & Ocean Depth) ---
     function startReverseSync() {
       if (syncInterval) clearInterval(syncInterval);
       setSyncStatus(true, "Sync: Live");
@@ -899,13 +834,8 @@
                 terrainAltitude = gVec[2];
                 if (!parsedGeo) {
                   parsedGeo = {
-                    lat: gVec[0],
-                    lon: gVec[1],
-                    altitude: gVec[2],
-                    rawRadialOffset: gVec[2],
-                    depth: gVec[2] < 0 ? Math.abs(gVec[2]) : 0,
-                    anchor: "Earth",
-                    isCartesian: true
+                    lat: gVec[0], lon: gVec[1], altitude: gVec[2], rawRadialOffset: gVec[2],
+                    depth: gVec[2] < 0 ? Math.abs(gVec[2]) : 0, anchor: "Earth", isCartesian: true
                   };
                 } else {
                   parsedGeo.lat = gVec[0];
@@ -928,13 +858,8 @@
                                  waterCol.isUnderground !== cameraGeo.isUnderground;
 
             cameraGeo = {
-              ...parsedGeo,
-              terrainAltitude,
-              altitude: waterCol.altitude,
-              depth: waterCol.depth,
-              seafloorDepth: waterCol.seafloorDepth,
-              isUnderground: waterCol.isUnderground,
-              rawNavState
+              ...parsedGeo, terrainAltitude, altitude: waterCol.altitude, depth: waterCol.depth,
+              seafloorDepth: waterCol.seafloorDepth, isUnderground: waterCol.isUnderground, rawNavState
             };
             updateGeoBadge();
             updateSpiceMeterUI();
@@ -948,35 +873,21 @@
     }
 
     function stopReverseSync() {
-      if (syncInterval) {
-        clearInterval(syncInterval);
-        syncInterval = null;
-      }
+      if (syncInterval) { clearInterval(syncInterval); syncInterval = null; }
       setSyncStatus(false, "Sync: Offline");
     }
 
-    // --- Connection Setup & Teardown ---
     function teardownConnections() {
       connectionGeneration++;
-      if (reconnectTimer) {
-        clearTimeout(reconnectTimer);
-        reconnectTimer = null;
-      }
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
       stopReverseSync();
       openspace = null;
-
       if (openspaceApiInstance && typeof openspaceApiInstance.disconnect === 'function') {
         try { openspaceApiInstance.disconnect(); } catch (e) {}
       }
       openspaceApiInstance = null;
-
       if (nativeSocket) {
-        try {
-          nativeSocket.onopen = null;
-          nativeSocket.onclose = null;
-          nativeSocket.onerror = null;
-          nativeSocket.close();
-        } catch (e) {}
+        try { nativeSocket.onopen = null; nativeSocket.onclose = null; nativeSocket.onerror = null; nativeSocket.close(); } catch (e) {}
         nativeSocket = null;
       }
     }
@@ -984,17 +895,14 @@
     function initOpenSpaceConnection(portOverride) {
       teardownConnections();
       const gen = connectionGeneration;
-
       currentPort = portOverride || getConfiguredPort();
       try { localStorage.setItem('openspace_ocean_profile_port', String(currentPort)); } catch (e) {}
-
       updateStatus(false, `Connecting (Port ${currentPort})...`);
 
       if (typeof window.openspaceApi === 'function') {
         try {
           const api = window.openspaceApi('localhost', currentPort);
           openspaceApiInstance = api;
-
           api.onConnect(async () => {
             if (gen !== connectionGeneration) return;
             try {
@@ -1006,17 +914,14 @@
               initNativeWebSocket(currentPort, gen);
             }
           });
-
           api.onDisconnect(() => {
             if (gen !== connectionGeneration) return;
             updateStatus(false, `Disconnected (Port ${currentPort})`);
           });
-
           api.connect();
           return;
         } catch (e) {}
       }
-
       initNativeWebSocket(currentPort, gen);
     }
 
@@ -1024,22 +929,14 @@
       if (gen !== connectionGeneration) return;
       try {
         nativeSocket = new WebSocket(`ws://localhost:${port}/`);
-        nativeSocket.onopen = () => {
-          if (gen !== connectionGeneration) return;
-          updateStatus(true, `Connected (Port ${port} - Native WS)`);
-        };
+        nativeSocket.onopen = () => { if (gen === connectionGeneration) updateStatus(true, `Connected (Port ${port} - Native WS)`); };
         nativeSocket.onclose = () => {
           if (gen !== connectionGeneration) return;
           updateStatus(false, `Disconnected (Port ${port}, retrying...)`);
           reconnectTimer = setTimeout(() => initNativeWebSocket(port, gen), 3000);
         };
-        nativeSocket.onerror = () => {
-          if (gen !== connectionGeneration) return;
-          updateStatus(false, `Connection Error (Port ${port})`);
-        };
-      } catch (err) {
-        console.error("Failed WebSocket connection:", err);
-      }
+        nativeSocket.onerror = () => { if (gen === connectionGeneration) updateStatus(false, `Connection Error (Port ${port})`); };
+      } catch (err) { console.error("Failed WebSocket connection:", err); }
     }
 
     async function diveToOceanDepth(targetDepthMeters) {
@@ -1061,32 +958,23 @@
       isUserInteracting = true;
       setSyncStatus(true, "Sync: Diving to Depth");
       if (userClickTimer) clearTimeout(userClickTimer);
-      userClickTimer = setTimeout(() => {
-        isUserInteracting = false;
-        setSyncStatus(true, "Sync: Live");
-      }, 1500);
+      userClickTimer = setTimeout(() => { isUserInteracting = false; setSyncStatus(true, "Sync: Live"); }, 1500);
 
       const [cx, cy, cz] = sphericalGeoToCartesian(cameraGeo.lat, cameraGeo.lon, radialOffsetMeters);
 
       if (openspace && openspace.navigation && openspace.navigation.getNavigationState && openspace.navigation.setNavigationState) {
         try {
           const currentState = await openspace.navigation.getNavigationState();
-          const updatedState = {
-            Anchor: (currentState && currentState.Anchor) || "Earth",
-            Position: [cx, cy, cz]
-          };
+          const updatedState = { Anchor: (currentState && currentState.Anchor) || "Earth", Position: [cx, cy, cz] };
           if (currentState && currentState.Aim) updatedState.Aim = currentState.Aim;
           if (currentState && currentState.ReferenceFrame) updatedState.ReferenceFrame = currentState.ReferenceFrame;
           if (currentState && typeof currentState.Pitch === 'number') updatedState.Pitch = currentState.Pitch;
           if (currentState && typeof currentState.Yaw === 'number') updatedState.Yaw = currentState.Yaw;
           if (currentState && typeof currentState.Roll === 'number') updatedState.Roll = currentState.Roll;
           if (currentState && currentState.Up) updatedState.Up = currentState.Up;
-
           await openspace.navigation.setNavigationState(updatedState);
           return;
-        } catch (err) {
-          console.warn("setNavigationState failed, falling back to Lua:", err);
-        }
+        } catch (err) { console.warn("setNavigationState failed, falling back to Lua:", err); }
       }
 
       const luaScript = `
@@ -1097,32 +985,23 @@
         end
       `;
       if (openspace && typeof openspace.executeLuaScript === 'function') {
-        try {
-          await openspace.executeLuaScript(luaScript);
-          return;
-        } catch (e) {}
+        try { await openspace.executeLuaScript(luaScript); return; } catch (e) {}
       }
       if (nativeSocket && nativeSocket.readyState === WebSocket.OPEN) {
-        nativeSocket.send(JSON.stringify({
-          topic: 0,
-          type: "luascript",
-          payload: { script: luaScript }
-        }));
+        nativeSocket.send(JSON.stringify({ topic: 0, type: "luascript", payload: { script: luaScript } }));
       }
     }
 
     // =========================================================================
-    // 2. VERTICAL OCEAN PROFILE, FLAMENT SPICINESS & RIDICULOUS NEEDLE ENGINE
+    // 2. VERTICAL OCEAN PROFILE, HORIZONS, SPICINESS & RIDICULOUS NEEDLE
     // =========================================================================
-    let depthAxisMode = 'log'; // 'log' | 'linear' | 'split'
-
+    let depthAxisMode = 'log';
     const LOG_MIN_DEPTH = 1.0;
     const LOG_MAX_DEPTH = 10000.0;
     const LINEAR_MIN_DEPTH = 0.0;
     const LINEAR_MAX_DEPTH = 6500.0;
     const SPLIT_KNEE_DEPTH = 300.0;
     const SPLIT_GAP_PX = 10;
-
     const CACHE_FILENAME = "godas_profile_cache.json";
 
     const profileVars = {
@@ -1133,25 +1012,101 @@
       dzdt: { label: "Vert. Vel w", unit: "mm/s", color: "#7ee787", enabled: false, defaultRange: [-0.05, 0.05] }
     };
 
+    const horizonMeta = {
+      mld:         { label: "MLD",         color: "#7ee787", enabled: true, dash: [5, 3] },
+      thermocline: { label: "Thermocline", color: "#ffa657", enabled: true, dash: [7, 3] },
+      omz:         { label: "OMZ Core",    color: "#bc8cff", enabled: true, dash: [4, 4] },
+      lysocline:   { label: "Lysocline",   color: "#79c0ff", enabled: true, dash: [6, 4] },
+      ccd:         { label: "CCD",         color: "#f778ba", enabled: true, dash: [8, 3, 2, 3] }
+    };
+
     let godasCache = null;
     let currentProfile = null;
     let hoverCursor = null;
 
-    // Ridiculous Needle Physics State (spring-damper needle!)
     let isRidiculousNeedleMode = false;
-    let currentSpiceValue = null;       // null if above sea level
-    let needleNormPos = 0.3333;         // 0.0 (-3 kg/m³) .. 1.0 (+6 kg/m³)
+    let currentSpiceValue = null;
+    let needleNormPos = 0.3333;
     let needleVelocity = 0.0;
     let gaugeAnimFrame = null;
 
-    /**
-     * Flament (2002) / TEOS-10 style polynomial spiciness π(θ, S) in kg/m³
-     */
+    // Fallback horizon calculators (used if older cache JSON lacks precomputed horizons)
+    function approxSigmaTheta(t, s) {
+      const rho0 = 999.842594 + 6.793952e-2*t - 9.095290e-3*t*t + 1.001685e-4*t**3 - 1.120083e-6*t**4 + 6.536332e-9*t**5;
+      const A = 8.24493e-1 - 4.0899e-3*t + 7.6438e-5*t*t - 8.2467e-7*t**3 + 5.3875e-9*t**4;
+      const B = -5.72466e-3 + 1.0227e-4*t - 1.6546e-6*t*t;
+      return (rho0 + A*s + B*Math.pow(s, 1.5) + 4.8314e-4*s*s) - 1000.0;
+    }
+
+    function computeFallbackHorizons(lat, lon, depths, temp, salt) {
+      // MLD
+      let mld = null;
+      const pairs = [];
+      for (let i = 0; i < depths.length; i++) {
+        if (typeof temp[i] === 'number' && typeof salt[i] === 'number') {
+          pairs.push([depths[i], approxSigmaTheta(temp[i], salt[i])]);
+        }
+      }
+      if (pairs.length >= 2) {
+        let ref = pairs[0];
+        for (const p of pairs) if (Math.abs(p[0] - 10) < Math.abs(ref[0] - 10)) ref = p;
+        const thresh = ref[1] + 0.03;
+        for (let i = 1; i < pairs.length; i++) {
+          if (pairs[i][0] <= ref[0]) continue;
+          if (pairs[i][1] >= thresh) {
+            const dSig = pairs[i][1] - pairs[i-1][1];
+            mld = (Math.abs(dSig) > 1e-6 && pairs[i-1][1] < thresh)
+              ? pairs[i-1][0] + ((thresh - pairs[i-1][1]) / dSig) * (pairs[i][0] - pairs[i-1][0])
+              : pairs[i][0];
+            break;
+          }
+        }
+      }
+      // Thermocline
+      let thermocline = null, bestGrad = -1;
+      for (let i = 0; i < depths.length - 1; i++) {
+        if (depths[i] > 1500 || typeof temp[i] !== 'number' || typeof temp[i+1] !== 'number') continue;
+        const dz = depths[i+1] - depths[i];
+        if (dz <= 0) continue;
+        const grad = Math.abs((temp[i+1] - temp[i]) / dz);
+        if (grad > bestGrad) { bestGrad = grad; thermocline = 0.5 * (depths[i] + depths[i+1]); }
+      }
+      // BGC Basin Parameterization (CCD, Lysocline, OMZ)
+      const wrappedLon = ((lon % 360) + 360) % 360;
+      const lon180 = wrappedLon > 180 ? wrappedLon - 360 : wrappedLon;
+      const absLat = Math.abs(lat);
+      let ccd, lyso, omz;
+      if (lat <= -50) {
+        ccd = 3800 - 600 * Math.max(0, (absLat - 50) / 25);
+        lyso = ccd - 700;
+        omz = 800;
+      } else if (lat >= 65) {
+        ccd = 3000; lyso = 2300; omz = 350;
+      } else if (lon180 >= 20 && lon180 <= 147 && lat <= 30) {
+        ccd = 4600 - 500 * Math.max(0, (absLat - 25) / 30);
+        lyso = ccd - 800;
+        omz = 350 + 500 * Math.exp(-Math.pow((absLat - 10) / 20, 2));
+      } else if ((lon180 >= -100 && lon180 <= 20 && lat >= -50) || (lon180 <= -70 && lat >= 10)) {
+        ccd = 5000 - 400 * Math.exp(-Math.pow((absLat - 10) / 18, 2)) - 500 * Math.max(0, (absLat - 45) / 30);
+        lyso = ccd - 950;
+        omz = 400 + 350 * Math.exp(-Math.pow(absLat / 25, 2));
+      } else {
+        ccd = 4300 + 500 * Math.exp(-Math.pow(lat / 10, 2)) - 700 * Math.max(0, (lat - 15) / 45);
+        lyso = ccd - 800;
+        omz = 350 + 550 * Math.exp(-Math.pow((absLat - 12) / 22, 2));
+      }
+      return {
+        mld: mld !== null ? Math.round(mld) : null,
+        thermocline: thermocline !== null ? Math.round(thermocline) : null,
+        omz: Math.round(Math.max(150, omz)),
+        lysocline: Math.round(Math.max(1000, lyso)),
+        ccd: Math.round(Math.max(1500, ccd))
+      };
+    }
+
     function computeFlamentSpiciness(thetaC, salinityPsu) {
       if (typeof thetaC !== 'number' || typeof salinityPsu !== 'number' ||
-          !Number.isFinite(thetaC) || !Number.isFinite(salinityPsu)) {
-        return null;
-      }
+          !Number.isFinite(thetaC) || !Number.isFinite(salinityPsu)) return null;
       const B = [
         [0,          7.7442e-1,  -5.85e-3,   -9.84e-4,   -2.06e-4],
         [5.1655e-2,  2.034e-3,   -2.742e-4,  -8.5e-6,     1.36e-5],
@@ -1161,14 +1116,10 @@
         [-6.36e-10, -1.309e-10,   6.048e-9,  -1.1409e-9, -6.676e-10]
       ];
       const s = salinityPsu - 35.0;
-      let sp = 0.0;
-      let tPow = 1.0;
+      let sp = 0.0, tPow = 1.0;
       for (let i = 0; i < 6; i++) {
         let sPow = 1.0;
-        for (let j = 0; j < 5; j++) {
-          sp += B[i][j] * tPow * sPow;
-          sPow *= s;
-        }
+        for (let j = 0; j < 5; j++) { sp += B[i][j] * tPow * sPow; sPow *= s; }
         tPow *= thetaC;
       }
       return sp;
@@ -1179,49 +1130,31 @@
       const readoutEl = document.getElementById('spice-readout');
       const dotEl = document.getElementById('spice-dot');
 
-      // Allow hovering inside the plot to also preview spiciness on the big needle when above sea level!
-      const activeDepth = cameraGeo.altitude < 0
-        ? cameraGeo.depth
-        : (hoverCursor ? hoverCursor.depth : null);
-
+      const activeDepth = cameraGeo.altitude < 0 ? cameraGeo.depth : (hoverCursor ? hoverCursor.depth : null);
       if (activeDepth === null || !currentProfile) {
         currentSpiceValue = null;
-        card.classList.remove('active');
-        card.classList.add('inactive');
-        readoutEl.textContent = 'Above Sea Level';
-        readoutEl.style.color = '';
+        card.classList.remove('active'); card.classList.add('inactive');
+        readoutEl.textContent = 'Above Sea Level'; readoutEl.style.color = '';
         dotEl.style.left = '33.33%';
         return;
       }
 
       const interp = interpolateProfileAtDepth(activeDepth);
       const spiceVal = computeFlamentSpiciness(interp.temp, interp.salt);
-
       if (typeof spiceVal !== 'number' || !Number.isFinite(spiceVal)) {
         currentSpiceValue = null;
-        card.classList.remove('active');
-        card.classList.add('inactive');
-        readoutEl.textContent = 'No T/S Data';
-        readoutEl.style.color = '';
+        card.classList.remove('active'); card.classList.add('inactive');
+        readoutEl.textContent = 'No T/S Data'; readoutEl.style.color = '';
         dotEl.style.left = '33.33%';
         return;
       }
 
       currentSpiceValue = spiceVal;
+      card.classList.toggle('active', cameraGeo.altitude < 0);
+      card.classList.toggle('inactive', cameraGeo.altitude >= 0);
 
-      if (cameraGeo.altitude < 0) {
-        card.classList.remove('inactive');
-        card.classList.add('active');
-      } else {
-        card.classList.remove('active');
-        card.classList.add('inactive');
-      }
-
-      const MIN_SPICE = -3.0;
-      const MAX_SPICE = 6.0;
-      const pct = Math.max(0, Math.min(100, ((spiceVal - MIN_SPICE) / (MAX_SPICE - MIN_SPICE)) * 100));
+      const pct = Math.max(0, Math.min(100, ((spiceVal + 3.0) / 9.0) * 100));
       dotEl.style.left = `${pct.toFixed(1)}%`;
-
       const sign = spiceVal >= 0 ? '+' : '';
       const descriptor = spiceVal >= 1.5 ? 'Spicy' : (spiceVal <= -0.5 ? 'Minty' : 'Neutral');
       readoutEl.textContent = `${sign}${spiceVal.toFixed(2)} kg/m³ (${descriptor})`;
@@ -1244,192 +1177,89 @@
 
     function drawRidiculousSpiceGauge() {
       if (!isRidiculousNeedleMode) return;
-
       const dpr = window.devicePixelRatio || 1;
       const rect = gaugeCanvas.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
-        const targetW = Math.round(rect.width * dpr);
-        const targetH = Math.round(rect.height * dpr);
+        const targetW = Math.round(rect.width * dpr), targetH = Math.round(rect.height * dpr);
         if (gaugeCanvas.width !== targetW || gaugeCanvas.height !== targetH) {
-          gaugeCanvas.width = targetW;
-          gaugeCanvas.height = targetH;
+          gaugeCanvas.width = targetW; gaugeCanvas.height = targetH;
         }
       }
-
-      const W = gaugeCanvas.width;
-      const H = gaugeCanvas.height;
+      const cssW = gaugeCanvas.width / dpr, cssH = gaugeCanvas.height / dpr;
       gCtx.save();
       gCtx.scale(dpr, dpr);
-      const cssW = W / dpr;
-      const cssH = H / dpr;
       gCtx.clearRect(0, 0, cssW, cssH);
 
-      // Spring-damper physics toward target normalized spiciness
-      const MIN_SPICE = -3.0;
-      const MAX_SPICE = 6.0;
-      let targetNorm = 0.04; // resting pin on far left when dry-docked
+      let targetNorm = 0.04;
       if (typeof currentSpiceValue === 'number' && Number.isFinite(currentSpiceValue)) {
-        targetNorm = Math.max(-0.03, Math.min(1.03, (currentSpiceValue - MIN_SPICE) / (MAX_SPICE - MIN_SPICE)));
+        targetNorm = Math.max(-0.03, Math.min(1.03, (currentSpiceValue + 3.0) / 9.0));
       }
-      // Subtle high-spice engine vibration!
       const jitter = (typeof currentSpiceValue === 'number' && currentSpiceValue > 3.5)
-        ? (Math.sin(performance.now() * 0.045) * 0.006 * (currentSpiceValue - 3.5))
-        : 0;
-
-      const springK = 0.14;
-      const damping = 0.74;
-      const force = (targetNorm - needleNormPos) * springK;
-      needleVelocity = (needleVelocity + force) * damping;
+        ? (Math.sin(performance.now() * 0.045) * 0.006 * (currentSpiceValue - 3.5)) : 0;
+      needleVelocity = (needleVelocity + (targetNorm - needleNormPos) * 0.14) * 0.74;
       needleNormPos += needleVelocity;
 
-      const cx = cssW / 2;
-      const cy = cssH - 22;
+      const cx = cssW / 2, cy = cssH - 22;
       const radius = Math.min(cssW * 0.43, cssH - 36);
-      const startAngle = Math.PI * 1.06; // slightly below left horizontal
-      const endAngle = Math.PI * 1.94;   // slightly below right horizontal
-      const totalSweep = endAngle - startAngle;
+      const startAngle = Math.PI * 1.06, endAngle = Math.PI * 1.94, totalSweep = endAngle - startAngle;
 
-      // Outer Chrome / Dark Bezel Arc
-      gCtx.save();
-      gCtx.beginPath();
-      gCtx.arc(cx, cy, radius + 12, startAngle - 0.05, endAngle + 0.05);
-      gCtx.strokeStyle = '#30363d';
-      gCtx.lineWidth = 6;
-      gCtx.stroke();
+      gCtx.beginPath(); gCtx.arc(cx, cy, radius + 12, startAngle - 0.05, endAngle + 0.05);
+      gCtx.strokeStyle = '#30363d'; gCtx.lineWidth = 6; gCtx.stroke();
 
-      // Multi-stop Minty -> Neutral -> Spicy Gauge Arc
       const grad = gCtx.createLinearGradient(cx - radius, cy, cx + radius, cy);
-      grad.addColorStop(0.00, '#39c5cf');
-      grad.addColorStop(0.30, '#58a6ff');
-      grad.addColorStop(0.45, '#8b949e');
-      grad.addColorStop(0.68, '#ffa657');
-      grad.addColorStop(0.86, '#ff7b72');
-      grad.addColorStop(1.00, '#ff2e2e');
+      grad.addColorStop(0.00, '#39c5cf'); grad.addColorStop(0.30, '#58a6ff');
+      grad.addColorStop(0.45, '#8b949e'); grad.addColorStop(0.68, '#ffa657');
+      grad.addColorStop(0.86, '#ff7b72'); grad.addColorStop(1.00, '#ff2e2e');
+      gCtx.beginPath(); gCtx.arc(cx, cy, radius, startAngle, endAngle);
+      gCtx.strokeStyle = grad; gCtx.lineWidth = 18; gCtx.lineCap = 'round'; gCtx.stroke();
 
-      gCtx.beginPath();
-      gCtx.arc(cx, cy, radius, startAngle, endAngle);
-      gCtx.strokeStyle = grad;
-      gCtx.lineWidth = 18;
-      gCtx.lineCap = 'round';
-      gCtx.stroke();
+      const redStart = startAngle + ((3.5 + 3.0) / 9.0) * totalSweep;
+      gCtx.beginPath(); gCtx.arc(cx, cy, radius - 14, redStart, endAngle);
+      gCtx.strokeStyle = 'rgba(255, 68, 68, 0.55)'; gCtx.lineWidth = 4; gCtx.setLineDash([5, 4]); gCtx.stroke(); gCtx.setLineDash([]);
 
-      // Redline Warning Zone Hatching (+3.5 to +6.0 kg/m³)
-      const redStart = startAngle + ((3.5 - MIN_SPICE) / (MAX_SPICE - MIN_SPICE)) * totalSweep;
-      gCtx.beginPath();
-      gCtx.arc(cx, cy, radius - 14, redStart, endAngle);
-      gCtx.strokeStyle = 'rgba(255, 68, 68, 0.55)';
-      gCtx.lineWidth = 4;
-      gCtx.setLineDash([5, 4]);
-      gCtx.stroke();
-      gCtx.setLineDash([]);
-
-      // Major & Minor Tachometer Ticks (-3 to +6)
       for (let val = -3; val <= 6; val += 0.5) {
-        const frac = (val - MIN_SPICE) / (MAX_SPICE - MIN_SPICE);
-        const ang = startAngle + frac * totalSweep;
+        const ang = startAngle + ((val + 3.0) / 9.0) * totalSweep;
         const isMajor = Number.isInteger(val);
-        const innerR = radius - (isMajor ? 22 : 14);
-        const outerR = radius + 8;
-
         gCtx.beginPath();
-        gCtx.moveTo(cx + Math.cos(ang) * innerR, cy + Math.sin(ang) * innerR);
-        gCtx.lineTo(cx + Math.cos(ang) * outerR, cy + Math.sin(ang) * outerR);
+        gCtx.moveTo(cx + Math.cos(ang) * (radius - (isMajor ? 22 : 14)), cy + Math.sin(ang) * (radius - (isMajor ? 22 : 14)));
+        gCtx.lineTo(cx + Math.cos(ang) * (radius + 8), cy + Math.sin(ang) * (radius + 8));
         gCtx.strokeStyle = isMajor ? '#e0e6ed' : 'rgba(139, 148, 158, 0.5)';
-        gCtx.lineWidth = isMajor ? 2.2 : 1.1;
-        gCtx.stroke();
-
+        gCtx.lineWidth = isMajor ? 2.2 : 1.1; gCtx.stroke();
         if (isMajor) {
-          const labelR = radius - 34;
-          const lx = cx + Math.cos(ang) * labelR;
-          const ly = cy + Math.sin(ang) * labelR;
           gCtx.fillStyle = val >= 3 ? '#ff7b72' : (val <= -1 ? '#56d4dd' : '#c9d1d9');
           gCtx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-          gCtx.textAlign = 'center';
-          gCtx.textBaseline = 'middle';
-          gCtx.fillText(val > 0 ? `+${val}` : `${val}`, lx, ly);
+          gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle';
+          gCtx.fillText(val > 0 ? `+${val}` : `${val}`, cx + Math.cos(ang) * (radius - 34), cy + Math.sin(ang) * (radius - 34));
         }
       }
 
-      // Dramatic End Labels ("MINTY" & "SPICY")
-      gCtx.font = '800 13px sans-serif';
-      gCtx.fillStyle = '#56d4dd';
-      gCtx.textAlign = 'right';
+      gCtx.font = '800 13px sans-serif'; gCtx.fillStyle = '#56d4dd'; gCtx.textAlign = 'right';
       gCtx.fillText('❄ MINTY', cx - radius - 18, cy - 4);
-
-      gCtx.fillStyle = '#ff6b6b';
-      gCtx.textAlign = 'left';
+      gCtx.fillStyle = '#ff6b6b'; gCtx.textAlign = 'left';
       gCtx.fillText('SPICY 🔥', cx + radius + 18, cy - 4);
 
-      // Center Digital Readout & Flavor Title
       const rating = getRidiculousFlavorRating(currentSpiceValue);
-      gCtx.textAlign = 'center';
-      gCtx.fillStyle = rating.color;
-      gCtx.font = '800 13px sans-serif';
+      gCtx.textAlign = 'center'; gCtx.fillStyle = rating.color; gCtx.font = '800 13px sans-serif';
       gCtx.fillText(rating.title, cx, cy - radius * 0.44);
-
-      gCtx.fillStyle = '#ffffff';
-      gCtx.font = '700 16px ui-monospace, SFMono-Regular, Menlo, monospace';
-      const numStr = typeof currentSpiceValue === 'number'
-        ? `${currentSpiceValue >= 0 ? '+' : ''}${currentSpiceValue.toFixed(2)} kg/m³`
-        : '--- kg/m³';
-      gCtx.fillText(numStr, cx, cy - radius * 0.26);
-
-      gCtx.fillStyle = '#8b949e';
-      gCtx.font = '500 10.5px sans-serif';
+      gCtx.fillStyle = '#ffffff'; gCtx.font = '700 16px ui-monospace, SFMono-Regular, Menlo, monospace';
+      gCtx.fillText(typeof currentSpiceValue === 'number' ? `${currentSpiceValue >= 0 ? '+' : ''}${currentSpiceValue.toFixed(2)} kg/m³` : '--- kg/m³', cx, cy - radius * 0.26);
+      gCtx.fillStyle = '#8b949e'; gCtx.font = '500 10.5px sans-serif';
       gCtx.fillText(rating.sub, cx, cy - radius * 0.13);
 
-      // THE BIG RIDICULOUS NEEDLE!
-      const clampedNorm = Math.max(-0.04, Math.min(1.04, needleNormPos + jitter));
-      const needleAngle = startAngle + clampedNorm * totalSweep;
-      const needleLen = radius + 6;
-      const tailLen = 24;
-
-      gCtx.save();
-      gCtx.translate(cx, cy);
-      gCtx.rotate(needleAngle);
-
-      // Needle Glow Shadow
-      gCtx.shadowColor = typeof currentSpiceValue === 'number' && currentSpiceValue >= 1.5
-        ? 'rgba(255, 85, 85, 0.85)'
-        : 'rgba(86, 212, 221, 0.75)';
+      const needleAngle = startAngle + Math.max(-0.04, Math.min(1.04, needleNormPos + jitter)) * totalSweep;
+      gCtx.save(); gCtx.translate(cx, cy); gCtx.rotate(needleAngle);
+      gCtx.shadowColor = (typeof currentSpiceValue === 'number' && currentSpiceValue >= 1.5) ? 'rgba(255,85,85,0.85)' : 'rgba(86,212,221,0.75)';
       gCtx.shadowBlur = 14;
-
-      // Tapered Racing Needle Polygon
-      gCtx.beginPath();
-      gCtx.moveTo(-tailLen, -5);
-      gCtx.lineTo(needleLen, -1.2);
-      gCtx.lineTo(needleLen + 6, 0);
-      gCtx.lineTo(needleLen, 1.2);
-      gCtx.lineTo(-tailLen, 5);
-      gCtx.closePath();
-      gCtx.fillStyle = '#ff3b30';
-      gCtx.fill();
-
-      // White Racing Stripe down the center of the needle
-      gCtx.shadowBlur = 0;
-      gCtx.beginPath();
-      gCtx.moveTo(-tailLen + 4, 0);
-      gCtx.lineTo(needleLen - 2, 0);
-      gCtx.strokeStyle = '#ffffff';
-      gCtx.lineWidth = 1.6;
-      gCtx.stroke();
+      gCtx.beginPath(); gCtx.moveTo(-24, -5); gCtx.lineTo(radius + 6, -1.2); gCtx.lineTo(radius + 12, 0); gCtx.lineTo(radius + 6, 1.2); gCtx.lineTo(-24, 5); gCtx.closePath();
+      gCtx.fillStyle = '#ff3b30'; gCtx.fill();
+      gCtx.shadowBlur = 0; gCtx.beginPath(); gCtx.moveTo(-20, 0); gCtx.lineTo(radius + 4, 0);
+      gCtx.strokeStyle = '#ffffff'; gCtx.lineWidth = 1.6; gCtx.stroke();
       gCtx.restore();
 
-      // Heavy Brushed-Metal Center Pivot Cap
       const capGrad = gCtx.createRadialGradient(cx - 4, cy - 4, 2, cx, cy, 18);
-      capGrad.addColorStop(0, '#ffffff');
-      capGrad.addColorStop(0.35, '#8b949e');
-      capGrad.addColorStop(1, '#161b22');
-
-      gCtx.beginPath();
-      gCtx.arc(cx, cy, 17, 0, Math.PI * 2);
-      gCtx.fillStyle = capGrad;
-      gCtx.fill();
-      gCtx.strokeStyle = '#58a6ff';
-      gCtx.lineWidth = 2;
-      gCtx.stroke();
-
-      gCtx.restore();
+      capGrad.addColorStop(0, '#ffffff'); capGrad.addColorStop(0.35, '#8b949e'); capGrad.addColorStop(1, '#161b22');
+      gCtx.beginPath(); gCtx.arc(cx, cy, 17, 0, Math.PI * 2); gCtx.fillStyle = capGrad; gCtx.fill();
+      gCtx.strokeStyle = '#58a6ff'; gCtx.lineWidth = 2; gCtx.stroke();
       gCtx.restore();
 
       gaugeAnimFrame = requestAnimationFrame(drawRidiculousSpiceGauge);
@@ -1438,40 +1268,24 @@
     function toggleRidiculousNeedleMode() {
       isRidiculousNeedleMode = !isRidiculousNeedleMode;
       document.body.classList.toggle('ridiculous-needle-mode', isRidiculousNeedleMode);
-
       if (isRidiculousNeedleMode) {
-        // Kick the needle with a dramatic rev-up impulse when activated!
         needleVelocity = 0.085;
         if (gaugeAnimFrame) cancelAnimationFrame(gaugeAnimFrame);
         drawRidiculousSpiceGauge();
-      } else {
-        if (gaugeAnimFrame) {
-          cancelAnimationFrame(gaugeAnimFrame);
-          gaugeAnimFrame = null;
-        }
+      } else if (gaugeAnimFrame) {
+        cancelAnimationFrame(gaugeAnimFrame); gaugeAnimFrame = null;
       }
-      // Recalculate main profile canvas dimensions after header height changes
       requestAnimationFrame(() => resizeProfileCanvas());
     }
 
-    document.getElementById('spice-meter-card').addEventListener('dblclick', (e) => {
-      e.preventDefault();
-      toggleRidiculousNeedleMode();
-    });
-    document.getElementById('ridiculous-spice-takeover').addEventListener('dblclick', (e) => {
-      e.preventDefault();
-      toggleRidiculousNeedleMode();
-    });
+    document.getElementById('spice-meter-card').addEventListener('dblclick', (e) => { e.preventDefault(); toggleRidiculousNeedleMode(); });
+    document.getElementById('ridiculous-spice-takeover').addEventListener('dblclick', (e) => { e.preventDefault(); toggleRidiculousNeedleMode(); });
 
     function findNearestIndex(arr, target) {
-      let bestIdx = 0;
-      let bestDist = Infinity;
+      let bestIdx = 0, bestDist = Infinity;
       for (let i = 0; i < arr.length; i++) {
         const d = Math.abs(arr[i] - target);
-        if (d < bestDist) {
-          bestDist = d;
-          bestIdx = i;
-        }
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
       }
       return bestIdx;
     }
@@ -1479,133 +1293,100 @@
     function getLookupCellKey(lat, lon) {
       const wrappedLon = ((lon % 360) + 360) % 360;
       if (godasCache && godasCache.meta && Array.isArray(godasCache.meta.lats) && Array.isArray(godasCache.meta.lons)) {
-        const yi = findNearestIndex(godasCache.meta.lats, lat);
-        const xi = findNearestIndex(godasCache.meta.lons, wrappedLon);
-        return `${yi}_${xi}`;
+        return `${findNearestIndex(godasCache.meta.lats, lat)}_${findNearestIndex(godasCache.meta.lons, wrappedLon)}`;
       }
-      const latIdx = Math.round((Math.max(-74.5, Math.min(64.5, lat)) + 74.5) / 2.0);
-      const lonIdx = Math.round(wrappedLon / 2.0) % 180;
-      return `${latIdx}_${lonIdx}`;
+      return `${Math.round((Math.max(-74.5, Math.min(64.5, lat)) + 74.5) / 2.0)}_${Math.round(wrappedLon / 2.0) % 180}`;
     }
 
     function generateFallbackProfile(lat, lon, reasonTag = "Fallback Climatology") {
       const absLat = Math.abs(lat);
       const tropicalFactor = Math.exp(-Math.pow(absLat / 28, 2));
       const subtropicalFactor = Math.exp(-Math.pow((absLat - 25) / 14, 2));
-
       const sst = -1.5 + 29.5 * tropicalFactor;
       const sss = 34.2 + 2.1 * subtropicalFactor - 0.5 * Math.exp(-Math.pow(absLat / 8, 2));
       const eqUndercurrent = Math.exp(-Math.pow(lat / 3.5, 2));
 
       const levels = [1, 5, 15, 30, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 6000];
       const temp = [], salt = [], ucur = [], vcur = [], dzdt = [];
-
       levels.forEach(z => {
         const mixedZ = Math.max(0, z - 35);
-        const tVal = 1.4 + (sst - 1.4) * Math.exp(-mixedZ / (220 + 180 * (1 - tropicalFactor)));
-        const sVal = 34.68 + (sss - 34.68) * Math.exp(-mixedZ / 320) - 0.18 * Math.exp(-Math.pow((z - 750) / 350, 2)) * (1 - tropicalFactor * 0.5);
-
-        const uVal = (0.35 * eqUndercurrent * Math.exp(-Math.pow((z - 110) / 70, 2)) - 0.18 * tropicalFactor * Math.exp(-z / 60)) * Math.exp(-z / 1200);
-        const vVal = 0.08 * Math.sin((lat * Math.PI) / 45) * Math.exp(-z / 180);
-        const wVal = 0.025 * (eqUndercurrent - 0.3 * subtropicalFactor) * Math.sin(Math.min(Math.PI, (z / 400) * Math.PI)) * Math.exp(-z / 1000);
-
-        temp.push(tVal);
-        salt.push(sVal);
-        ucur.push(uVal);
-        vcur.push(vVal);
-        dzdt.push(wVal);
+        temp.push(1.4 + (sst - 1.4) * Math.exp(-mixedZ / (220 + 180 * (1 - tropicalFactor))));
+        salt.push(34.68 + (sss - 34.68) * Math.exp(-mixedZ / 320) - 0.18 * Math.exp(-Math.pow((z - 750) / 350, 2)) * (1 - tropicalFactor * 0.5));
+        ucur.push((0.35 * eqUndercurrent * Math.exp(-Math.pow((z - 110) / 70, 2)) - 0.18 * tropicalFactor * Math.exp(-z / 60)) * Math.exp(-z / 1200));
+        vcur.push(0.08 * Math.sin((lat * Math.PI) / 45) * Math.exp(-z / 180));
+        dzdt.push(0.025 * (eqUndercurrent - 0.3 * subtropicalFactor) * Math.sin(Math.min(Math.PI, (z / 400) * Math.PI)) * Math.exp(-z / 1000));
       });
 
       return {
         isCachedData: false,
         sourceLabel: `${reasonTag} (${lat.toFixed(1)}°, ${lon.toFixed(1)}°)`,
         depths: levels,
-        data: { temp, salt, ucur, vcur, dzdt }
+        data: { temp, salt, ucur, vcur, dzdt },
+        horizons: computeFallbackHorizons(lat, lon, levels, temp, salt)
       };
     }
 
     function lookupCachedOceanColumn(lat, lon) {
       if (!godasCache || !godasCache.meta || !godasCache.cells) return null;
-
       const wrappedLon = ((lon % 360) + 360) % 360;
       const yi = findNearestIndex(godasCache.meta.lats, lat);
       const xi = findNearestIndex(godasCache.meta.lons, wrappedLon);
 
       let cell = godasCache.cells[`${yi}_${xi}`];
-      let matchedLat = godasCache.meta.lats[yi];
-      let matchedLon = godasCache.meta.lons[xi];
+      let matchedLat = godasCache.meta.lats[yi], matchedLon = godasCache.meta.lons[xi];
 
       if (!cell) {
         let bestDistSq = Infinity;
         for (let dy = -2; dy <= 2; dy++) {
           for (let dx = -2; dx <= 2; dx++) {
-            const ny = yi + dy;
-            const nx = (xi + dx + godasCache.meta.lons.length) % godasCache.meta.lons.length;
+            const ny = yi + dy, nx = (xi + dx + godasCache.meta.lons.length) % godasCache.meta.lons.length;
             const candidate = godasCache.cells[`${ny}_${nx}`];
             if (candidate) {
               const dLat = godasCache.meta.lats[ny] - lat;
               const dLon = ((godasCache.meta.lons[nx] - wrappedLon + 540) % 360) - 180;
               const d2 = dLat * dLat + dLon * dLon;
-              if (d2 < bestDistSq) {
-                bestDistSq = d2;
-                cell = candidate;
-                matchedLat = godasCache.meta.lats[ny];
-                matchedLon = godasCache.meta.lons[nx];
-              }
+              if (d2 < bestDistSq) { bestDistSq = d2; cell = candidate; matchedLat = godasCache.meta.lats[ny]; matchedLon = godasCache.meta.lons[nx]; }
             }
           }
         }
       }
-
       if (!cell || !Array.isArray(cell.z) || cell.z.length < 2) return null;
 
       const displayLon = matchedLon > 180 ? matchedLon - 360 : matchedLon;
       const rangeTag = (godasCache.meta.start_date && godasCache.meta.end_date)
-        ? `${godasCache.meta.start_date.slice(0, 7)}..${godasCache.meta.end_date.slice(0, 7)}`
-        : "GODAS";
+        ? `${godasCache.meta.start_date.slice(0, 7)}..${godasCache.meta.end_date.slice(0, 7)}` : "GODAS";
 
       return {
         isCachedData: true,
         sourceLabel: `NOAA GODAS Cache [${rangeTag}] @ ${matchedLat.toFixed(1)}°, ${displayLon.toFixed(1)}°`,
         depths: cell.z,
-        data: {
-          temp: cell.temp || [],
-          salt: cell.salt || [],
-          ucur: cell.ucur || [],
-          vcur: cell.vcur || [],
-          dzdt: cell.dzdt || []
-        }
+        data: { temp: cell.temp || [], salt: cell.salt || [], ucur: cell.ucur || [], vcur: cell.vcur || [], dzdt: cell.dzdt || [] },
+        horizons: cell.horizons || computeFallbackHorizons(matchedLat, matchedLon, cell.z, cell.temp || [], cell.salt || [])
       };
     }
 
     function updateOceanProfileForLocation(lat, lon, shouldRedraw = true) {
       const pill = document.getElementById('profile-source-pill');
       const pillText = document.getElementById('profile-source-text');
-
       const cachedCol = lookupCachedOceanColumn(lat, lon);
       if (cachedCol) {
         currentProfile = cachedCol;
-        pill.className = 'live';
-        pillText.textContent = cachedCol.sourceLabel;
+        pill.className = 'live'; pillText.textContent = cachedCol.sourceLabel;
       } else {
         const reason = godasCache ? "Land / Out of Grid — Fallback" : "No Cache Loaded — Fallback";
         currentProfile = generateFallbackProfile(lat, lon, reason);
-        pill.className = 'fallback';
-        pillText.textContent = currentProfile.sourceLabel;
+        pill.className = 'fallback'; pillText.textContent = currentProfile.sourceLabel;
       }
       updateSpiceMeterUI();
       if (shouldRedraw) drawProfileChart();
     }
 
     function ingestGodasCachePayload(parsedJson) {
-      if (!parsedJson || !parsedJson.meta || !parsedJson.cells) {
-        throw new Error("Invalid GODAS cache JSON structure");
-      }
+      if (!parsedJson || !parsedJson.meta || !parsedJson.cells) throw new Error("Invalid GODAS cache JSON structure");
       godasCache = parsedJson;
       const btn = document.getElementById('load-cache-btn');
       btn.textContent = `Cache Active (${Object.keys(parsedJson.cells).length.toLocaleString()} cells)`;
-      btn.style.borderColor = '#238636';
-      btn.style.color = '#56d364';
+      btn.style.borderColor = '#238636'; btn.style.color = '#56d364';
       updateOceanProfileForLocation(cameraGeo.lat, cameraGeo.lon);
     }
 
@@ -1613,8 +1394,7 @@
       try {
         const resp = await fetch(`./${CACHE_FILENAME}`, { cache: "no-store" });
         if (!resp.ok) return;
-        const json = await resp.json();
-        ingestGodasCachePayload(json);
+        ingestGodasCachePayload(await resp.json());
       } catch (e) {}
     }
 
@@ -1630,120 +1410,68 @@
 
     function getSplitGeometry() {
       syncDynamicTopPadding();
-      const plotTop = profPad.top;
-      const plotBottom = profileCanvas.height - profPad.bottom;
-      const totalH = Math.max(40, plotBottom - plotTop);
-      const halfH = (totalH - SPLIT_GAP_PX) / 2;
-      return {
-        plotTop,
-        plotBottom,
-        topPaneBottom: plotTop + halfH,
-        bottomPaneTop: plotTop + halfH + SPLIT_GAP_PX,
-        halfH
-      };
+      const plotTop = profPad.top, plotBottom = profileCanvas.height - profPad.bottom;
+      const totalH = Math.max(40, plotBottom - plotTop), halfH = (totalH - SPLIT_GAP_PX) / 2;
+      return { plotTop, plotBottom, topPaneBottom: plotTop + halfH, bottomPaneTop: plotTop + halfH + SPLIT_GAP_PX, halfH };
     }
 
     function pDepthToPixel(depthMeters) {
       syncDynamicTopPadding();
-      const plotTop = profPad.top;
-      const plotBottom = profileCanvas.height - profPad.bottom;
-      const totalH = plotBottom - plotTop;
-
+      const plotTop = profPad.top, plotBottom = profileCanvas.height - profPad.bottom, totalH = plotBottom - plotTop;
       if (depthAxisMode === 'log') {
         const clamped = Math.max(LOG_MIN_DEPTH, Math.min(LOG_MAX_DEPTH, depthMeters));
-        const t = (Math.log10(clamped) - Math.log10(LOG_MIN_DEPTH)) / (Math.log10(LOG_MAX_DEPTH) - Math.log10(LOG_MIN_DEPTH));
-        return plotTop + t * totalH;
+        return plotTop + ((Math.log10(clamped) - Math.log10(LOG_MIN_DEPTH)) / (Math.log10(LOG_MAX_DEPTH) - Math.log10(LOG_MIN_DEPTH))) * totalH;
       }
-
       if (depthAxisMode === 'linear') {
         const clamped = Math.max(LINEAR_MIN_DEPTH, Math.min(LINEAR_MAX_DEPTH, depthMeters));
-        const t = (clamped - LINEAR_MIN_DEPTH) / (LINEAR_MAX_DEPTH - LINEAR_MIN_DEPTH);
-        return plotTop + t * totalH;
+        return plotTop + ((clamped - LINEAR_MIN_DEPTH) / (LINEAR_MAX_DEPTH - LINEAR_MIN_DEPTH)) * totalH;
       }
-
       const g = getSplitGeometry();
       const clamped = Math.max(0, Math.min(LINEAR_MAX_DEPTH, depthMeters));
-      if (clamped <= SPLIT_KNEE_DEPTH) {
-        const t = clamped / SPLIT_KNEE_DEPTH;
-        return g.plotTop + t * g.halfH;
-      } else {
-        const t = (clamped - SPLIT_KNEE_DEPTH) / (LINEAR_MAX_DEPTH - SPLIT_KNEE_DEPTH);
-        return g.bottomPaneTop + t * g.halfH;
-      }
+      return clamped <= SPLIT_KNEE_DEPTH
+        ? g.plotTop + (clamped / SPLIT_KNEE_DEPTH) * g.halfH
+        : g.bottomPaneTop + ((clamped - SPLIT_KNEE_DEPTH) / (LINEAR_MAX_DEPTH - SPLIT_KNEE_DEPTH)) * g.halfH;
     }
 
     function pPixelToDepth(py) {
       syncDynamicTopPadding();
-      const plotTop = profPad.top;
-      const plotBottom = profileCanvas.height - profPad.bottom;
-      const totalH = plotBottom - plotTop;
-
+      const plotTop = profPad.top, plotBottom = profileCanvas.height - profPad.bottom, totalH = plotBottom - plotTop;
       if (depthAxisMode === 'log') {
         const t = Math.max(0, Math.min(1, (py - plotTop) / totalH));
-        const logD = Math.log10(LOG_MIN_DEPTH) + t * (Math.log10(LOG_MAX_DEPTH) - Math.log10(LOG_MIN_DEPTH));
-        return Math.pow(10, logD);
+        return Math.pow(10, Math.log10(LOG_MIN_DEPTH) + t * (Math.log10(LOG_MAX_DEPTH) - Math.log10(LOG_MIN_DEPTH)));
       }
-
       if (depthAxisMode === 'linear') {
-        const t = Math.max(0, Math.min(1, (py - plotTop) / totalH));
-        return LINEAR_MIN_DEPTH + t * (LINEAR_MAX_DEPTH - LINEAR_MIN_DEPTH);
+        return LINEAR_MIN_DEPTH + Math.max(0, Math.min(1, (py - plotTop) / totalH)) * (LINEAR_MAX_DEPTH - LINEAR_MIN_DEPTH);
       }
-
       const g = getSplitGeometry();
-      if (py <= g.topPaneBottom) {
-        const t = Math.max(0, Math.min(1, (py - g.plotTop) / g.halfH));
-        return t * SPLIT_KNEE_DEPTH;
-      }
-      if (py < g.bottomPaneTop) {
-        return SPLIT_KNEE_DEPTH;
-      }
-      const t = Math.max(0, Math.min(1, (py - g.bottomPaneTop) / g.halfH));
-      return SPLIT_KNEE_DEPTH + t * (LINEAR_MAX_DEPTH - SPLIT_KNEE_DEPTH);
+      if (py <= g.topPaneBottom) return Math.max(0, Math.min(1, (py - g.plotTop) / g.halfH)) * SPLIT_KNEE_DEPTH;
+      if (py < g.bottomPaneTop) return SPLIT_KNEE_DEPTH;
+      return SPLIT_KNEE_DEPTH + Math.max(0, Math.min(1, (py - g.bottomPaneTop) / g.halfH)) * (LINEAR_MAX_DEPTH - SPLIT_KNEE_DEPTH);
     }
 
-    function getMaxAxisDepth() {
-      return depthAxisMode === 'log' ? LOG_MAX_DEPTH : LINEAR_MAX_DEPTH;
-    }
+    function getMaxAxisDepth() { return depthAxisMode === 'log' ? LOG_MAX_DEPTH : LINEAR_MAX_DEPTH; }
 
     function getVarRange(varKey, arr) {
       const valid = (arr || []).filter(v => typeof v === 'number' && Number.isFinite(v));
       if (valid.length === 0) return profileVars[varKey].defaultRange;
-      let minV = Math.min(...valid);
-      let maxV = Math.max(...valid);
-      if (Math.abs(maxV - minV) < 1e-6) {
-        const pad = Math.max(0.1, Math.abs(minV) * 0.1);
-        return [minV - pad, maxV + pad];
-      }
+      const minV = Math.min(...valid), maxV = Math.max(...valid);
+      if (Math.abs(maxV - minV) < 1e-6) { const pad = Math.max(0.1, Math.abs(minV) * 0.1); return [minV - pad, maxV + pad]; }
       const span = maxV - minV;
       return [minV - span * 0.08, maxV + span * 0.08];
     }
 
     function interpolateProfileAtDepth(targetDepth) {
       if (!currentProfile) return {};
-      const depths = currentProfile.depths;
-      const result = {};
-
+      const depths = currentProfile.depths, result = {};
       Object.keys(profileVars).forEach(key => {
         const vals = currentProfile.data[key];
         if (!vals || vals.length === 0) return;
-
-        if (targetDepth <= depths[0]) {
-          result[key] = vals[0];
-          return;
-        }
-        if (targetDepth >= depths[depths.length - 1]) {
-          result[key] = vals[vals.length - 1];
-          return;
-        }
+        if (targetDepth <= depths[0]) { result[key] = vals[0]; return; }
+        if (targetDepth >= depths[depths.length - 1]) { result[key] = vals[vals.length - 1]; return; }
         for (let i = 0; i < depths.length - 1; i++) {
           if (targetDepth >= depths[i] && targetDepth <= depths[i + 1]) {
             const v0 = vals[i], v1 = vals[i + 1];
-            if (v0 === null || v1 === null) {
-              result[key] = v0 ?? v1;
-            } else {
-              const t = (targetDepth - depths[i]) / (depths[i + 1] - depths[i]);
-              result[key] = v0 + t * (v1 - v0);
-            }
+            result[key] = (v0 === null || v1 === null) ? (v0 ?? v1) : v0 + ((targetDepth - depths[i]) / (depths[i + 1] - depths[i])) * (v1 - v0);
             return;
           }
         }
@@ -1753,121 +1481,103 @@
 
     function formatDepthTickLabel(meters) {
       if (meters === 0) return "0 m";
-      if (meters >= 1000) {
-        const km = meters / 1000;
-        return Number.isInteger(km) ? `${km} km` : `${km.toFixed(1)} km`;
-      }
+      if (meters >= 1000) { const km = meters / 1000; return Number.isInteger(km) ? `${km} km` : `${km.toFixed(1)} km`; }
       return `${Math.round(meters)} m`;
     }
 
     function drawProfileChart() {
       syncDynamicTopPadding();
-      const W = profileCanvas.width;
-      const H = profileCanvas.height;
+      const W = profileCanvas.width, H = profileCanvas.height;
       pCtx.clearRect(0, 0, W, H);
 
-      const plotLeft = profPad.left;
-      const plotRight = W - profPad.right;
-      const plotTop = profPad.top;
-      const plotBottom = H - profPad.bottom;
+      const plotLeft = profPad.left, plotRight = W - profPad.right;
+      const plotTop = profPad.top, plotBottom = H - profPad.bottom;
       const plotWidth = plotRight - plotLeft;
       const splitGeo = getSplitGeometry();
+      const maxAxisD = getMaxAxisDepth();
 
       // Vertical grid lines
-      pCtx.strokeStyle = '#181e28';
-      pCtx.lineWidth = 1;
+      pCtx.strokeStyle = '#181e28'; pCtx.lineWidth = 1;
       for (let i = 0; i <= 10; i++) {
         const px = plotLeft + (i / 10) * plotWidth;
-        pCtx.beginPath();
-        pCtx.moveTo(px, plotTop);
-        pCtx.lineTo(px, plotBottom);
-        pCtx.stroke();
+        pCtx.beginPath(); pCtx.moveTo(px, plotTop); pCtx.lineTo(px, plotBottom); pCtx.stroke();
       }
 
-      // Horizontal depth grid ticks according to active axis mode
-      let tickDepths = [];
-      if (depthAxisMode === 'log') {
-        tickDepths = [1, 10, 100, 1000, 10000];
-      } else if (depthAxisMode === 'linear') {
-        tickDepths = [0, 1000, 2000, 3000, 4000, 5000, 6000];
-      } else {
-        tickDepths = [0, 100, 200, 300, 1500, 3000, 4500, 6500];
-      }
+      // Horizontal depth grid ticks
+      const tickDepths = depthAxisMode === 'log' ? [1, 10, 100, 1000, 10000]
+        : (depthAxisMode === 'linear' ? [0, 1000, 2000, 3000, 4000, 5000, 6000] : [0, 100, 200, 300, 1500, 3000, 4500, 6500]);
 
-      pCtx.fillStyle = '#8b949e';
-      pCtx.font = '10.5px sans-serif';
-      pCtx.textAlign = 'right';
-
+      pCtx.fillStyle = '#8b949e'; pCtx.font = '10.5px sans-serif'; pCtx.textAlign = 'right';
       tickDepths.forEach(d => {
         if (depthAxisMode === 'split' && d === SPLIT_KNEE_DEPTH) {
-          const pyTop = splitGeo.topPaneBottom;
-          const pyBot = splitGeo.bottomPaneTop;
           pCtx.strokeStyle = '#262f3d';
           pCtx.beginPath();
-          pCtx.moveTo(plotLeft, pyTop);
-          pCtx.lineTo(plotRight, pyTop);
-          pCtx.moveTo(plotLeft, pyBot);
-          pCtx.lineTo(plotRight, pyBot);
+          pCtx.moveTo(plotLeft, splitGeo.topPaneBottom); pCtx.lineTo(plotRight, splitGeo.topPaneBottom);
+          pCtx.moveTo(plotLeft, splitGeo.bottomPaneTop); pCtx.lineTo(plotRight, splitGeo.bottomPaneTop);
           pCtx.stroke();
-
           pCtx.fillStyle = '#79c0ff';
-          pCtx.fillText("300 m (Upper)", plotLeft - 8, pyTop - 2);
-          pCtx.fillText("300 m (Deep)", plotLeft - 8, pyBot + 9);
+          pCtx.fillText("300 m (Upper)", plotLeft - 8, splitGeo.topPaneBottom - 2);
+          pCtx.fillText("300 m (Deep)", plotLeft - 8, splitGeo.bottomPaneTop + 9);
           pCtx.fillStyle = '#8b949e';
           return;
         }
-
         const py = pDepthToPixel(d);
         pCtx.strokeStyle = '#181e28';
-        pCtx.beginPath();
-        pCtx.moveTo(plotLeft, py);
-        pCtx.lineTo(plotRight, py);
-        pCtx.stroke();
+        pCtx.beginPath(); pCtx.moveTo(plotLeft, py); pCtx.lineTo(plotRight, py); pCtx.stroke();
         pCtx.fillText(formatDepthTickLabel(d), plotLeft - 10, py + 3.5);
       });
 
       // Reference Oceanographic Zone Landmarks
-      const depthLandmarks = [
+      [
         { label: "Euphotic Zone (200 m)", depth: 200 },
         { label: "Thermocline Base (1000 m)", depth: 1000 },
         { label: "Abyssal Plain (4000 m)", depth: 4000 }
-      ];
-      depthLandmarks.forEach(lm => {
-        if (lm.depth > getMaxAxisDepth()) return;
+      ].forEach(lm => {
+        if (lm.depth > maxAxisD) return;
         const py = pDepthToPixel(lm.depth);
         pCtx.save();
-        pCtx.strokeStyle = 'rgba(139, 148, 158, 0.2)';
-        pCtx.setLineDash([2, 4]);
-        pCtx.beginPath();
-        pCtx.moveTo(plotLeft, py);
-        pCtx.lineTo(plotRight, py);
-        pCtx.stroke();
-
-        pCtx.fillStyle = '#586069';
-        pCtx.font = '9.5px sans-serif';
-        pCtx.textAlign = 'right';
+        pCtx.strokeStyle = 'rgba(139, 148, 158, 0.2)'; pCtx.setLineDash([2, 4]);
+        pCtx.beginPath(); pCtx.moveTo(plotLeft, py); pCtx.lineTo(plotRight, py); pCtx.stroke();
+        pCtx.fillStyle = '#586069'; pCtx.font = '9.5px sans-serif'; pCtx.textAlign = 'right';
         pCtx.fillText(lm.label, plotRight - 6, py - 3);
         pCtx.restore();
       });
 
+      // Toggleable Depth Horizons (MLD, Thermocline, OMZ, Lysocline, CCD)
+      if (currentProfile && currentProfile.horizons) {
+        const minSurfaceD = depthAxisMode === 'log' ? LOG_MIN_DEPTH : 0;
+        Object.keys(horizonMeta).forEach(hKey => {
+          const meta = horizonMeta[hKey];
+          const zVal = currentProfile.horizons[hKey];
+          if (!meta.enabled || typeof zVal !== 'number' || !Number.isFinite(zVal)) return;
+          if (zVal < minSurfaceD || zVal > maxAxisD) return;
+
+          const hy = pDepthToPixel(zVal);
+          pCtx.save();
+          pCtx.strokeStyle = meta.color;
+          pCtx.lineWidth = 1.4;
+          pCtx.globalAlpha = 0.85;
+          pCtx.setLineDash(meta.dash);
+          pCtx.beginPath(); pCtx.moveTo(plotLeft, hy); pCtx.lineTo(plotRight, hy); pCtx.stroke();
+
+          pCtx.setLineDash([]);
+          pCtx.fillStyle = meta.color;
+          pCtx.font = '600 9.5px sans-serif';
+          pCtx.textAlign = 'right';
+          const labelY = hy > plotBottom - 12 ? hy - 3.5 : hy - 3;
+          pCtx.fillText(`${meta.label} (~${Math.round(zVal).toLocaleString()} m)`, plotRight - 6, labelY);
+          pCtx.restore();
+        });
+      }
+
       // Seafloor / GODAS Bottom Horizontal Marker Line
-      const maxAxisD = getMaxAxisDepth();
       if (typeof cameraGeo.seafloorDepth === 'number' && cameraGeo.seafloorDepth > 0 && cameraGeo.seafloorDepth <= maxAxisD) {
         const floorPy = pDepthToPixel(cameraGeo.seafloorDepth);
         pCtx.save();
-        pCtx.strokeStyle = 'rgba(210, 153, 34, 0.72)';
-        pCtx.lineWidth = 1.4;
-        pCtx.setLineDash([6, 3]);
-        pCtx.beginPath();
-        pCtx.moveTo(plotLeft, floorPy);
-        pCtx.lineTo(plotRight, floorPy);
-        pCtx.stroke();
-
-        pCtx.fillStyle = '#d29922';
-        pCtx.font = '600 9.5px sans-serif';
-        pCtx.textAlign = 'right';
-        const floorTextY = floorPy > plotBottom - 12 ? floorPy - 4 : floorPy + 11;
-        pCtx.fillText(`Seafloor / Grid Bottom (~${Math.round(cameraGeo.seafloorDepth).toLocaleString()} m)`, plotRight - 6, floorTextY);
+        pCtx.strokeStyle = 'rgba(210, 153, 34, 0.72)'; pCtx.lineWidth = 1.4; pCtx.setLineDash([6, 3]);
+        pCtx.beginPath(); pCtx.moveTo(plotLeft, floorPy); pCtx.lineTo(plotRight, floorPy); pCtx.stroke();
+        pCtx.fillStyle = '#d29922'; pCtx.font = '600 9.5px sans-serif'; pCtx.textAlign = 'right';
+        pCtx.fillText(`Seafloor / Grid Bottom (~${Math.round(cameraGeo.seafloorDepth).toLocaleString()} m)`, plotRight - 6, floorPy > plotBottom - 12 ? floorPy - 4 : floorPy + 11);
         pCtx.restore();
       }
 
@@ -1877,9 +1587,7 @@
         const enabledKeys = Object.keys(profileVars).filter(k => profileVars[k].enabled);
 
         pCtx.save();
-        pCtx.beginPath();
-        pCtx.rect(plotLeft, plotTop, plotWidth, plotBottom - plotTop);
-        pCtx.clip();
+        pCtx.beginPath(); pCtx.rect(plotLeft, plotTop, plotWidth, plotBottom - plotTop); pCtx.clip();
 
         enabledKeys.forEach(key => {
           const meta = profileVars[key];
@@ -1889,100 +1597,52 @@
 
           pCtx.save();
           pCtx.strokeStyle = meta.color;
-          if (isRealCache) {
-            pCtx.lineWidth = 2.4;
-            pCtx.globalAlpha = 0.96;
-            pCtx.setLineDash([]);
-          } else {
-            pCtx.lineWidth = 1.35;
-            pCtx.globalAlpha = 0.52;
-            pCtx.setLineDash([5, 4]);
-          }
+          pCtx.lineWidth = isRealCache ? 2.4 : 1.35;
+          pCtx.globalAlpha = isRealCache ? 0.96 : 0.52;
+          pCtx.setLineDash(isRealCache ? [] : [5, 4]);
 
           pCtx.beginPath();
           let started = false;
           for (let i = 0; i < currentProfile.depths.length; i++) {
-            const v = vals[i];
-            const z = currentProfile.depths[i];
+            const v = vals[i], z = currentProfile.depths[i];
             if (v === null || !Number.isFinite(v)) continue;
             if (depthAxisMode === 'log' && z < LOG_MIN_DEPTH) continue;
             if (z > maxAxisD) continue;
-
-            const normX = (v - minV) / (maxV - minV);
-            const px = plotLeft + normX * plotWidth;
+            const px = plotLeft + ((v - minV) / (maxV - minV)) * plotWidth;
             const py = pDepthToPixel(z);
-
-            if (!started) {
-              pCtx.moveTo(px, py);
-              started = true;
-            } else {
-              pCtx.lineTo(px, py);
-            }
+            if (!started) { pCtx.moveTo(px, py); started = true; } else pCtx.lineTo(px, py);
           }
           pCtx.stroke();
 
           if (isRealCache) {
             pCtx.fillStyle = meta.color;
             for (let i = 0; i < currentProfile.depths.length; i++) {
-              const v = vals[i];
-              const z = currentProfile.depths[i];
-              if (v === null || !Number.isFinite(v)) continue;
-              if (depthAxisMode === 'log' && z < LOG_MIN_DEPTH) continue;
-              if (z > maxAxisD) continue;
-
+              const v = vals[i], z = currentProfile.depths[i];
+              if (v === null || !Number.isFinite(v) || (depthAxisMode === 'log' && z < LOG_MIN_DEPTH) || z > maxAxisD) continue;
               const px = plotLeft + ((v - minV) / (maxV - minV)) * plotWidth;
-              const py = pDepthToPixel(z);
-              pCtx.beginPath();
-              pCtx.arc(px, py, 2.2, 0, Math.PI * 2);
-              pCtx.fill();
+              pCtx.beginPath(); pCtx.arc(px, pDepthToPixel(z), 2.2, 0, Math.PI * 2); pCtx.fill();
             }
           }
           pCtx.restore();
         });
-
         pCtx.restore();
 
-        // Dedicated Stacked Horizontal Axis Tracks ABOVE the Plot Frame
         if (enabledKeys.length > 0) {
-          const numTicks = 5;
           enabledKeys.forEach((key, idx) => {
             const meta = profileVars[key];
             const [minV, maxV] = getVarRange(key, currentProfile.data[key]);
-            const span = maxV - minV;
-            const axisY = 18 + idx * AXIS_ROW_HEIGHT;
-
+            const span = maxV - minV, axisY = 18 + idx * AXIS_ROW_HEIGHT;
             pCtx.save();
-            pCtx.strokeStyle = meta.color;
-            pCtx.fillStyle = meta.color;
-            pCtx.globalAlpha = isRealCache ? 0.94 : 0.68;
-
-            pCtx.font = '600 10px sans-serif';
-            pCtx.textAlign = 'right';
+            pCtx.strokeStyle = meta.color; pCtx.fillStyle = meta.color; pCtx.globalAlpha = isRealCache ? 0.94 : 0.68;
+            pCtx.font = '600 10px sans-serif'; pCtx.textAlign = 'right';
             pCtx.fillText(`${meta.label} (${meta.unit})`, plotLeft - 10, axisY + 3.5);
-
-            pCtx.lineWidth = 1.1;
-            pCtx.beginPath();
-            pCtx.moveTo(plotLeft, axisY);
-            pCtx.lineTo(plotRight, axisY);
-            pCtx.stroke();
-
+            pCtx.lineWidth = 1.1; pCtx.beginPath(); pCtx.moveTo(plotLeft, axisY); pCtx.lineTo(plotRight, axisY); pCtx.stroke();
             pCtx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-            for (let t = 0; t <= numTicks; t++) {
-              const frac = t / numTicks;
-              const tx = plotLeft + frac * plotWidth;
-              const val = minV + frac * span;
-
-              pCtx.beginPath();
-              pCtx.moveTo(tx, axisY - 3);
-              pCtx.lineTo(tx, axisY + 3);
-              pCtx.stroke();
-
-              let fmtVal;
-              if (Math.abs(span) < 0.2) fmtVal = val.toFixed(3);
-              else if (Math.abs(span) < 5) fmtVal = val.toFixed(2);
-              else fmtVal = val.toFixed(1);
-
-              pCtx.textAlign = t === 0 ? 'left' : (t === numTicks ? 'right' : 'center');
+            for (let t = 0; t <= 5; t++) {
+              const frac = t / 5, tx = plotLeft + frac * plotWidth, val = minV + frac * span;
+              pCtx.beginPath(); pCtx.moveTo(tx, axisY - 3); pCtx.lineTo(tx, axisY + 3); pCtx.stroke();
+              const fmtVal = Math.abs(span) < 0.2 ? val.toFixed(3) : (Math.abs(span) < 5 ? val.toFixed(2) : val.toFixed(1));
+              pCtx.textAlign = t === 0 ? 'left' : (t === 5 ? 'right' : 'center');
               pCtx.fillText(fmtVal, tx, axisY - 5);
             }
             pCtx.restore();
@@ -1990,53 +1650,25 @@
         }
       }
 
-      // Split Mode Visual Axis Break Band
       if (depthAxisMode === 'split') {
-        const y1 = splitGeo.topPaneBottom;
-        const y2 = splitGeo.bottomPaneTop;
-        const midY = (y1 + y2) / 2;
-
-        pCtx.save();
-        pCtx.fillStyle = '#090c11';
-        pCtx.fillRect(plotLeft - 6, y1, plotWidth + 12, y2 - y1);
-
-        pCtx.strokeStyle = '#58a6ff';
-        pCtx.lineWidth = 1.4;
+        const y1 = splitGeo.topPaneBottom, y2 = splitGeo.bottomPaneTop;
+        pCtx.save(); pCtx.fillStyle = '#090c11'; pCtx.fillRect(plotLeft - 6, y1, plotWidth + 12, y2 - y1);
+        pCtx.strokeStyle = '#58a6ff'; pCtx.lineWidth = 1.4;
         [plotLeft, plotRight].forEach(bx => {
-          pCtx.beginPath();
-          pCtx.moveTo(bx - 5, y1 + 2);
-          pCtx.lineTo(bx + 5, y1 - 2);
-          pCtx.moveTo(bx - 5, y2 + 2);
-          pCtx.lineTo(bx + 5, y2 - 2);
-          pCtx.stroke();
+          pCtx.beginPath(); pCtx.moveTo(bx - 5, y1 + 2); pCtx.lineTo(bx + 5, y1 - 2);
+          pCtx.moveTo(bx - 5, y2 + 2); pCtx.lineTo(bx + 5, y2 - 2); pCtx.stroke();
         });
-
-        pCtx.strokeStyle = 'rgba(88, 166, 255, 0.25)';
-        pCtx.setLineDash([4, 4]);
-        pCtx.beginPath();
-        pCtx.moveTo(plotLeft, midY);
-        pCtx.lineTo(plotRight, midY);
-        pCtx.stroke();
+        pCtx.strokeStyle = 'rgba(88, 166, 255, 0.25)'; pCtx.setLineDash([4, 4]);
+        pCtx.beginPath(); pCtx.moveTo(plotLeft, (y1 + y2) / 2); pCtx.lineTo(plotRight, (y1 + y2) / 2); pCtx.stroke();
         pCtx.restore();
       }
 
-      // Plot Frame
-      pCtx.strokeStyle = '#30363d';
-      pCtx.lineWidth = 1.2;
-      pCtx.strokeRect(plotLeft, plotTop, plotWidth, plotBottom - plotTop);
+      pCtx.strokeStyle = '#30363d'; pCtx.lineWidth = 1.2; pCtx.strokeRect(plotLeft, plotTop, plotWidth, plotBottom - plotTop);
 
-      // Y-Axis Title
-      const yAxisTitle = depthAxisMode === 'log'
-        ? "Ocean Depth (Log m)"
+      const yAxisTitle = depthAxisMode === 'log' ? "Ocean Depth (Log m)"
         : (depthAxisMode === 'linear' ? "Ocean Depth (Linear m)" : "Depth (0–300m | 300–6500m Linear)");
-      pCtx.save();
-      pCtx.fillStyle = '#c9d1d9';
-      pCtx.font = '11.5px sans-serif';
-      pCtx.textAlign = 'center';
-      pCtx.translate(16, (plotTop + plotBottom) / 2);
-      pCtx.rotate(-Math.PI / 2);
-      pCtx.fillText(yAxisTitle, 0, 0);
-      pCtx.restore();
+      pCtx.save(); pCtx.fillStyle = '#c9d1d9'; pCtx.font = '11.5px sans-serif'; pCtx.textAlign = 'center';
+      pCtx.translate(16, (plotTop + plotBottom) / 2); pCtx.rotate(-Math.PI / 2); pCtx.fillText(yAxisTitle, 0, 0); pCtx.restore();
 
       // Horizontal Camera Depth Indicator Line
       const isUnderwater = cameraGeo.altitude < 0;
@@ -2045,122 +1677,69 @@
       const depthPy = pDepthToPixel(clampedDepth);
 
       pCtx.save();
-      pCtx.strokeStyle = cameraGeo.isUnderground
-        ? '#ff7b72'
-        : (isUnderwater ? '#39c5cf' : 'rgba(57, 197, 207, 0.45)');
+      pCtx.strokeStyle = cameraGeo.isUnderground ? '#ff7b72' : (isUnderwater ? '#39c5cf' : 'rgba(57, 197, 207, 0.45)');
       pCtx.lineWidth = isUnderwater ? 2 : 1.3;
       if (!isUnderwater) pCtx.setLineDash([4, 4]);
-      pCtx.beginPath();
-      pCtx.moveTo(plotLeft, depthPy);
-      pCtx.lineTo(plotRight, depthPy);
-      pCtx.stroke();
+      pCtx.beginPath(); pCtx.moveTo(plotLeft, depthPy); pCtx.lineTo(plotRight, depthPy); pCtx.stroke();
 
       const dFmt = cameraGeo.depth < 10 ? cameraGeo.depth.toFixed(1) : Math.round(cameraGeo.depth).toLocaleString();
-      let tagLabel;
-      if (!isUnderwater) {
-        tagLabel = `Above Sea Level (Alt: ${formatDistance(Math.max(0, cameraGeo.altitude))})`;
-      } else if (cameraGeo.isUnderground) {
-        tagLabel = `Below Seafloor / Grid: ${dFmt} m`;
-      } else if (typeof cameraGeo.seafloorDepth === 'number' && cameraGeo.seafloorDepth > 0) {
-        const pct = Math.min(100, Math.round((cameraGeo.depth / cameraGeo.seafloorDepth) * 100));
-        tagLabel = `Camera Depth: ${dFmt} m (${pct}% to seafloor)`;
-      } else {
-        tagLabel = `Camera Depth: ${dFmt} m`;
-      }
+      const tagLabel = !isUnderwater ? `Above Sea Level (Alt: ${formatDistance(Math.max(0, cameraGeo.altitude))})`
+        : (cameraGeo.isUnderground ? `Below Seafloor / Grid: ${dFmt} m`
+        : (typeof cameraGeo.seafloorDepth === 'number' && cameraGeo.seafloorDepth > 0
+          ? `Camera Depth: ${dFmt} m (${Math.min(100, Math.round((cameraGeo.depth / cameraGeo.seafloorDepth) * 100))}% to seafloor)`
+          : `Camera Depth: ${dFmt} m`));
 
       pCtx.font = '600 10.5px sans-serif';
       const textW = pCtx.measureText(tagLabel).width;
       const badgeX = plotLeft + 8;
-      const badgeY = (depthPy - 20 < plotTop + 4)
-        ? Math.min(plotBottom - 18, depthPy + 4)
-        : Math.max(plotTop + 4, depthPy - 20);
-
+      const badgeY = (depthPy - 20 < plotTop + 4) ? Math.min(plotBottom - 18, depthPy + 4) : Math.max(plotTop + 4, depthPy - 20);
       pCtx.fillStyle = 'rgba(13, 17, 23, 0.92)';
       pCtx.strokeStyle = cameraGeo.isUnderground ? '#ff7b72' : (isUnderwater ? '#39c5cf' : '#30363d');
-      pCtx.lineWidth = 1;
-      pCtx.beginPath();
-      pCtx.roundRect(badgeX, badgeY, textW + 12, 16, 4);
-      pCtx.fill();
-      pCtx.stroke();
-
+      pCtx.lineWidth = 1; pCtx.beginPath(); pCtx.roundRect(badgeX, badgeY, textW + 12, 16, 4); pCtx.fill(); pCtx.stroke();
       pCtx.fillStyle = cameraGeo.isUnderground ? '#ff7b72' : (isUnderwater ? '#56d4dd' : '#8b949e');
-      pCtx.textAlign = 'left';
-      pCtx.fillText(tagLabel, badgeX + 6, badgeY + 11.5);
+      pCtx.textAlign = 'left'; pCtx.fillText(tagLabel, badgeX + 6, badgeY + 11.5);
       pCtx.restore();
 
-      // Interactive Cursor Crosshairs (Vertical + Horizontal lines & Depth Pill)
-      if (hoverCursor &&
-          hoverCursor.x >= plotLeft && hoverCursor.x <= plotRight &&
-          hoverCursor.y >= plotTop && hoverCursor.y <= plotBottom) {
+      // Interactive Cursor Crosshairs
+      if (hoverCursor && hoverCursor.x >= plotLeft && hoverCursor.x <= plotRight && hoverCursor.y >= plotTop && hoverCursor.y <= plotBottom) {
         pCtx.save();
-        pCtx.strokeStyle = 'rgba(201, 209, 217, 0.55)';
-        pCtx.lineWidth = 1;
-        pCtx.setLineDash([4, 3]);
+        pCtx.strokeStyle = 'rgba(201, 209, 217, 0.55)'; pCtx.lineWidth = 1; pCtx.setLineDash([4, 3]);
+        pCtx.beginPath(); pCtx.moveTo(hoverCursor.x, plotTop); pCtx.lineTo(hoverCursor.x, plotBottom); pCtx.stroke();
+        pCtx.beginPath(); pCtx.moveTo(plotLeft, hoverCursor.y); pCtx.lineTo(plotRight, hoverCursor.y); pCtx.stroke();
+        pCtx.setLineDash([]); pCtx.strokeStyle = '#ffffff'; pCtx.lineWidth = 1.2;
+        pCtx.beginPath(); pCtx.arc(hoverCursor.x, hoverCursor.y, 3.5, 0, Math.PI * 2); pCtx.stroke();
 
-        pCtx.beginPath();
-        pCtx.moveTo(hoverCursor.x, plotTop);
-        pCtx.lineTo(hoverCursor.x, plotBottom);
-        pCtx.stroke();
-
-        pCtx.beginPath();
-        pCtx.moveTo(plotLeft, hoverCursor.y);
-        pCtx.lineTo(plotRight, hoverCursor.y);
-        pCtx.stroke();
-
-        pCtx.setLineDash([]);
-        pCtx.strokeStyle = '#ffffff';
-        pCtx.lineWidth = 1.2;
-        pCtx.beginPath();
-        pCtx.arc(hoverCursor.x, hoverCursor.y, 3.5, 0, Math.PI * 2);
-        pCtx.stroke();
-
-        const hDepth = hoverCursor.depth;
-        const hDepthStr = hDepth < 100 ? `${hDepth.toFixed(1)} m` : `${Math.round(hDepth).toLocaleString()} m`;
+        const hDepthStr = hoverCursor.depth < 100 ? `${hoverCursor.depth.toFixed(1)} m` : `${Math.round(hoverCursor.depth).toLocaleString()} m`;
         pCtx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
         const pillW = pCtx.measureText(hDepthStr).width + 10;
         const pillX = Math.min(plotRight - pillW - 4, Math.max(plotLeft + 4, hoverCursor.x + 10));
         const pillY = hoverCursor.y - 20 < plotTop + 2 ? hoverCursor.y + 6 : hoverCursor.y - 20;
-
-        pCtx.fillStyle = 'rgba(22, 27, 34, 0.94)';
-        pCtx.strokeStyle = '#58a6ff';
-        pCtx.lineWidth = 1;
-        pCtx.beginPath();
-        pCtx.roundRect(pillX, pillY, pillW, 15, 3);
-        pCtx.fill();
-        pCtx.stroke();
-
-        pCtx.fillStyle = '#e0e6ed';
-        pCtx.textAlign = 'left';
-        pCtx.fillText(hDepthStr, pillX + 5, pillY + 11);
+        pCtx.fillStyle = 'rgba(22, 27, 34, 0.94)'; pCtx.strokeStyle = '#58a6ff'; pCtx.lineWidth = 1;
+        pCtx.beginPath(); pCtx.roundRect(pillX, pillY, pillW, 15, 3); pCtx.fill(); pCtx.stroke();
+        pCtx.fillStyle = '#e0e6ed'; pCtx.textAlign = 'left'; pCtx.fillText(hDepthStr, pillX + 5, pillY + 11);
         pCtx.restore();
       }
     }
 
     // =========================================================================
-    // 3. INTERACTION HANDLERS (HOVER, CLICK, AXIS SWITCH, CACHE UPLOAD, RESIZE)
+    // 3. INTERACTION HANDLERS
     // =========================================================================
     const coordsEl = document.getElementById('cursor-coords');
     const hoveredItemsEl = document.getElementById('hovered-items');
 
     profileCanvas.addEventListener('mousemove', (e) => {
       const rect = profileCanvas.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-
-      const plotLeft = profPad.left;
-      const plotRight = profileCanvas.width - profPad.right;
-      const plotTop = profPad.top;
-      const plotBottom = profileCanvas.height - profPad.bottom;
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      const plotLeft = profPad.left, plotRight = profileCanvas.width - profPad.right;
+      const plotTop = profPad.top, plotBottom = profileCanvas.height - profPad.bottom;
 
       if (x >= plotLeft && x <= plotRight && y >= plotTop && y <= plotBottom) {
         const depthMeters = pPixelToDepth(y);
         hoverCursor = { x, y, depth: depthMeters };
-        updateSpiceMeterUI();
-        drawProfileChart();
+        updateSpiceMeterUI(); drawProfileChart();
 
         const interp = interpolateProfileAtDepth(depthMeters);
         const hoverSpice = computeFlamentSpiciness(interp.temp, interp.salt);
-
         coordsEl.innerHTML =
           `<strong>Target Depth:</strong> ${depthMeters < 100 ? depthMeters.toFixed(1) : Math.round(depthMeters).toLocaleString()} m<br/>` +
           `<strong>Click:</strong> Dive vertically (keeps heading/pitch)`;
@@ -2172,73 +1751,45 @@
             const valStr = Math.abs(interp[k]) < 1 ? interp[k].toFixed(3) : interp[k].toFixed(2);
             return `<span class="phenom-pill" style="color:${meta.color}; background:rgba(255,255,255,0.05); border:1px solid ${meta.color};">${meta.label}: ${valStr} ${meta.unit}</span>`;
           });
-
         if (typeof hoverSpice === 'number' && Number.isFinite(hoverSpice)) {
-          const sign = hoverSpice >= 0 ? '+' : '';
-          pills.push(`<span class="phenom-pill" style="color:#56d4dd; background:rgba(57,197,207,0.1); border:1px solid #39c5cf;">Spiciness π: ${sign}${hoverSpice.toFixed(2)} kg/m³</span>`);
+          pills.push(`<span class="phenom-pill" style="color:#56d4dd; background:rgba(57,197,207,0.1); border:1px solid #39c5cf;">Spiciness π: ${hoverSpice >= 0 ? '+' : ''}${hoverSpice.toFixed(2)} kg/m³</span>`);
         }
-
-        hoveredItemsEl.innerHTML = pills.length > 0
-          ? pills.join('')
-          : `<span class="placeholder-text">Enable a profile variable below to inspect values</span>`;
+        hoveredItemsEl.innerHTML = pills.length > 0 ? pills.join('') : `<span class="placeholder-text">Enable a profile variable below to inspect values</span>`;
       } else if (hoverCursor) {
-        hoverCursor = null;
-        updateSpiceMeterUI();
-        drawProfileChart();
+        hoverCursor = null; updateSpiceMeterUI(); drawProfileChart();
       }
     });
 
     profileCanvas.addEventListener('mouseleave', () => {
-      if (hoverCursor) {
-        hoverCursor = null;
-        updateSpiceMeterUI();
-        drawProfileChart();
-      }
+      if (hoverCursor) { hoverCursor = null; updateSpiceMeterUI(); drawProfileChart(); }
     });
 
     profileCanvas.addEventListener('click', (e) => {
       const rect = profileCanvas.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-
-      const plotLeft = profPad.left;
-      const plotRight = profileCanvas.width - profPad.right;
-      const plotTop = profPad.top;
-      const plotBottom = profileCanvas.height - profPad.bottom;
-
-      if (x >= plotLeft && x <= plotRight && y >= plotTop && y <= plotBottom) {
-        const targetDepthMeters = Math.max(0.5, Math.min(getMaxAxisDepth(), pPixelToDepth(y)));
-        diveToOceanDepth(targetDepthMeters);
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      if (x >= profPad.left && x <= profileCanvas.width - profPad.right && y >= profPad.top && y <= profileCanvas.height - profPad.bottom) {
+        diveToOceanDepth(Math.max(0.5, Math.min(getMaxAxisDepth(), pPixelToDepth(y))));
       }
     });
 
-    // Y-Axis Mode Switcher
     document.querySelectorAll('.axis-mode-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const mode = btn.dataset.axisMode;
         if (!mode || mode === depthAxisMode) return;
         depthAxisMode = mode;
-        document.querySelectorAll('.axis-mode-btn').forEach(b => {
-          b.classList.toggle('active', b.dataset.axisMode === mode);
-        });
+        document.querySelectorAll('.axis-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.axisMode === mode));
         drawProfileChart();
       });
     });
 
-    document.getElementById('load-cache-btn').addEventListener('click', () => {
-      document.getElementById('cache-file-input').click();
-    });
+    document.getElementById('load-cache-btn').addEventListener('click', () => document.getElementById('cache-file-input').click());
     document.getElementById('cache-file-input').addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        try {
-          const parsed = JSON.parse(String(reader.result));
-          ingestGodasCachePayload(parsed);
-        } catch (err) {
-          alert(`Failed to parse GODAS cache JSON: ${err.message}`);
-        }
+        try { ingestGodasCachePayload(JSON.parse(String(reader.result))); }
+        catch (err) { alert(`Failed to parse GODAS cache JSON: ${err.message}`); }
       };
       reader.readAsText(file);
     });
@@ -2252,14 +1803,18 @@
       });
     });
 
-    document.getElementById('reconnect-btn').addEventListener('click', () => {
-      initOpenSpaceConnection(getConfiguredPort());
+    document.querySelectorAll('#horizon-toggles .toggle-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const hKey = btn.dataset.horizon;
+        horizonMeta[hKey].enabled = !horizonMeta[hKey].enabled;
+        btn.classList.toggle('inactive', !horizonMeta[hKey].enabled);
+        drawProfileChart();
+      });
     });
+
+    document.getElementById('reconnect-btn').addEventListener('click', () => initOpenSpaceConnection(getConfiguredPort()));
     document.getElementById('port-input').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        initOpenSpaceConnection(getConfiguredPort());
-      }
+      if (e.key === 'Enter') { e.preventDefault(); initOpenSpaceConnection(getConfiguredPort()); }
     });
 
     function resizeProfileCanvas() {
@@ -2269,13 +1824,11 @@
     }
 
     window.addEventListener('resize', resizeProfileCanvas);
-
     window.addEventListener('DOMContentLoaded', () => {
       try {
         const savedPort = localStorage.getItem('openspace_ocean_profile_port');
         if (savedPort) document.getElementById('port-input').value = savedPort;
       } catch (e) {}
-
       resizeProfileCanvas();
       updateGeoBadge();
       updateOceanProfileForLocation(cameraGeo.lat, cameraGeo.lon);
