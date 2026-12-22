@@ -735,7 +735,6 @@
       let seafloorDepth = null;
       if (
         currentProfile &&
-        currentProfile.isCachedData &&
         Array.isArray(currentProfile.depths) &&
         currentProfile.depths.length > 0
       ) {
@@ -993,7 +992,7 @@
     }
 
     // =========================================================================
-    // 2. VERTICAL OCEAN PROFILE, HORIZONS, SPICINESS & RIDICULOUS NEEDLE
+    // 2. VERTICAL OCEAN PROFILE, HORIZONS, ZONES, SPICINESS & NEEDLE
     // =========================================================================
     let depthAxisMode = 'log';
     const LOG_MIN_DEPTH = 1.0;
@@ -1020,6 +1019,14 @@
       ccd:         { label: "CCD",         color: "#f778ba", enabled: true, dash: [8, 3, 2, 3] }
     };
 
+    const OCEAN_ZONES = [
+      { id: 'epi',   name: 'Epipelagic',    sub: 'Sunlight', min: 0,    max: 200,   color: '56, 189, 248' },
+      { id: 'meso',  name: 'Mesopelagic',   sub: 'Twilight', min: 200,  max: 1000,  color: '59, 130, 246' },
+      { id: 'bathy', name: 'Bathypelagic',  sub: 'Midnight', min: 1000, max: 4000,  color: '99, 102, 241' },
+      { id: 'abyss', name: 'Abyssopelagic', sub: 'Abyssal',  min: 4000, max: 6000,  color: '139, 92, 246' },
+      { id: 'hadal', name: 'Hadalpelagic',  sub: 'Hadal',    min: 6000, max: 10000, color: '168, 85, 247' }
+    ];
+
     let godasCache = null;
     let currentProfile = null;
     let hoverCursor = null;
@@ -1030,7 +1037,6 @@
     let needleVelocity = 0.0;
     let gaugeAnimFrame = null;
 
-    // Fallback horizon calculators (used if older cache JSON lacks precomputed horizons)
     function approxSigmaTheta(t, s) {
       const rho0 = 999.842594 + 6.793952e-2*t - 9.095290e-3*t*t + 1.001685e-4*t**3 - 1.120083e-6*t**4 + 6.536332e-9*t**5;
       const A = 8.24493e-1 - 4.0899e-3*t + 7.6438e-5*t*t - 8.2467e-7*t**3 + 5.3875e-9*t**4;
@@ -1039,7 +1045,6 @@
     }
 
     function computeFallbackHorizons(lat, lon, depths, temp, salt) {
-      // MLD
       let mld = null;
       const pairs = [];
       for (let i = 0; i < depths.length; i++) {
@@ -1062,7 +1067,7 @@
           }
         }
       }
-      // Thermocline
+
       let thermocline = null, bestGrad = -1;
       for (let i = 0; i < depths.length - 1; i++) {
         if (depths[i] > 1500 || typeof temp[i] !== 'number' || typeof temp[i+1] !== 'number') continue;
@@ -1071,7 +1076,7 @@
         const grad = Math.abs((temp[i+1] - temp[i]) / dz);
         if (grad > bestGrad) { bestGrad = grad; thermocline = 0.5 * (depths[i] + depths[i+1]); }
       }
-      // BGC Basin Parameterization (CCD, Lysocline, OMZ)
+
       const wrappedLon = ((lon % 360) + 360) % 360;
       const lon180 = wrappedLon > 180 ? wrappedLon - 360 : wrappedLon;
       const absLat = Math.abs(lat);
@@ -1377,6 +1382,13 @@
         currentProfile = generateFallbackProfile(lat, lon, reason);
         pill.className = 'fallback'; pillText.textContent = currentProfile.sourceLabel;
       }
+
+      if (currentProfile && Array.isArray(currentProfile.depths) && currentProfile.depths.length > 0) {
+        cameraGeo.seafloorDepth = currentProfile.depths[currentProfile.depths.length - 1];
+      } else {
+        cameraGeo.seafloorDepth = null;
+      }
+
       updateSpiceMeterUI();
       if (shouldRedraw) drawProfileChart();
     }
@@ -1401,7 +1413,7 @@
     const profileCanvas = document.getElementById('profile-chart');
     const pCtx = profileCanvas.getContext('2d');
     const AXIS_ROW_HEIGHT = 28;
-    const profPad = { top: 68, right: 32, bottom: 16, left: 108 };
+    const profPad = { top: 68, right: 98, bottom: 16, left: 108 };
 
     function syncDynamicTopPadding() {
       const enabledCount = Object.keys(profileVars).filter(k => profileVars[k].enabled).length;
@@ -1495,6 +1507,8 @@
       const plotWidth = plotRight - plotLeft;
       const splitGeo = getSplitGeometry();
       const maxAxisD = getMaxAxisDepth();
+      const minSurfaceD = depthAxisMode === 'log' ? LOG_MIN_DEPTH : 0;
+      const isUnderwater = cameraGeo.altitude < 0;
 
       // Vertical grid lines
       pCtx.strokeStyle = '#181e28'; pCtx.lineWidth = 1;
@@ -1545,7 +1559,6 @@
 
       // Toggleable Depth Horizons (MLD, Thermocline, OMZ, Lysocline, CCD)
       if (currentProfile && currentProfile.horizons) {
-        const minSurfaceD = depthAxisMode === 'log' ? LOG_MIN_DEPTH : 0;
         Object.keys(horizonMeta).forEach(hKey => {
           const meta = horizonMeta[hKey];
           const zVal = currentProfile.horizons[hKey];
@@ -1568,17 +1581,6 @@
           pCtx.fillText(`${meta.label} (~${Math.round(zVal).toLocaleString()} m)`, plotRight - 6, labelY);
           pCtx.restore();
         });
-      }
-
-      // Seafloor / GODAS Bottom Horizontal Marker Line
-      if (typeof cameraGeo.seafloorDepth === 'number' && cameraGeo.seafloorDepth > 0 && cameraGeo.seafloorDepth <= maxAxisD) {
-        const floorPy = pDepthToPixel(cameraGeo.seafloorDepth);
-        pCtx.save();
-        pCtx.strokeStyle = 'rgba(210, 153, 34, 0.72)'; pCtx.lineWidth = 1.4; pCtx.setLineDash([6, 3]);
-        pCtx.beginPath(); pCtx.moveTo(plotLeft, floorPy); pCtx.lineTo(plotRight, floorPy); pCtx.stroke();
-        pCtx.fillStyle = '#d29922'; pCtx.font = '600 9.5px sans-serif'; pCtx.textAlign = 'right';
-        pCtx.fillText(`Seafloor / Grid Bottom (~${Math.round(cameraGeo.seafloorDepth).toLocaleString()} m)`, plotRight - 6, floorPy > plotBottom - 12 ? floorPy - 4 : floorPy + 11);
-        pCtx.restore();
       }
 
       // Draw Profile Curves & Top-Stacked Parameter X-Axes
@@ -1650,6 +1652,7 @@
         }
       }
 
+      // Split-axis break indicator
       if (depthAxisMode === 'split') {
         const y1 = splitGeo.topPaneBottom, y2 = splitGeo.bottomPaneTop;
         pCtx.save(); pCtx.fillStyle = '#090c11'; pCtx.fillRect(plotLeft - 6, y1, plotWidth + 12, y2 - y1);
@@ -1663,6 +1666,87 @@
         pCtx.restore();
       }
 
+      // Right-Side Pelagic Ocean Zones Bar
+      const barX = plotRight + 8;
+      const barW = 82;
+      OCEAN_ZONES.forEach(zone => {
+        if (zone.min >= maxAxisD) return;
+        const zTop = Math.max(minSurfaceD, zone.min);
+        const zBot = Math.min(maxAxisD, zone.max);
+        if (zBot <= zTop) return;
+
+        const yTop = pDepthToPixel(zTop);
+        const yBot = pDepthToPixel(zBot);
+        const h = yBot - yTop;
+        if (h < 2) return;
+
+        const isActive = isUnderwater &&
+          cameraGeo.depth >= zone.min &&
+          (cameraGeo.depth < zone.max || zone.id === 'hadal');
+
+        pCtx.save();
+        pCtx.fillStyle = `rgba(${zone.color}, ${isActive ? 0.34 : 0.08})`;
+        pCtx.strokeStyle = isActive ? `rgba(${zone.color}, 0.95)` : '#262c36';
+        pCtx.lineWidth = isActive ? 1.6 : 1;
+        pCtx.fillRect(barX, yTop, barW, h);
+        pCtx.strokeRect(barX, yTop, barW, h);
+
+        if (h >= 16) {
+          pCtx.textAlign = 'center';
+          pCtx.fillStyle = isActive ? '#ffffff' : '#8b949e';
+          pCtx.font = `${isActive ? '700' : '500'} 9.5px sans-serif`;
+          if (h >= 30) {
+            pCtx.fillText(zone.name, barX + barW / 2, yTop + h / 2 - 2);
+            pCtx.fillStyle = isActive ? `rgba(${zone.color}, 1)` : '#6e7681';
+            pCtx.font = '500 8.5px sans-serif';
+            pCtx.fillText(zone.sub, barX + barW / 2, yTop + h / 2 + 9);
+          } else {
+            pCtx.fillText(zone.sub, barX + barW / 2, yTop + h / 2 + 3);
+          }
+        }
+        pCtx.restore();
+      });
+
+      // Seafloor / Max Depth Horizontal Marker Line (drawn on top of curves)
+      const maxDepthVal = (typeof cameraGeo.seafloorDepth === 'number' && cameraGeo.seafloorDepth > 0)
+        ? cameraGeo.seafloorDepth
+        : (currentProfile && Array.isArray(currentProfile.depths) && currentProfile.depths.length > 0
+            ? currentProfile.depths[currentProfile.depths.length - 1]
+            : null);
+
+      if (maxDepthVal !== null && maxDepthVal <= maxAxisD) {
+        const floorPy = pDepthToPixel(maxDepthVal);
+        pCtx.save();
+        pCtx.strokeStyle = '#d29922';
+        pCtx.lineWidth = 1.8;
+        pCtx.setLineDash([6, 3]);
+        pCtx.beginPath();
+        pCtx.moveTo(plotLeft, floorPy);
+        pCtx.lineTo(plotRight, floorPy);
+        pCtx.stroke();
+
+        pCtx.setLineDash([]);
+        const floorLabel = `Max Depth / Seafloor: ${Math.round(maxDepthVal).toLocaleString()} m`;
+        pCtx.font = '600 9.5px sans-serif';
+        const fW = pCtx.measureText(floorLabel).width;
+        const fX = plotRight - fW - 14;
+        const fY = floorPy > plotBottom - 18 ? floorPy - 18 : floorPy + 4;
+
+        pCtx.fillStyle = 'rgba(13, 17, 23, 0.9)';
+        pCtx.strokeStyle = '#d29922';
+        pCtx.lineWidth = 1;
+        pCtx.beginPath();
+        pCtx.roundRect(fX, fY, fW + 10, 15, 3);
+        pCtx.fill();
+        pCtx.stroke();
+
+        pCtx.fillStyle = '#e3b341';
+        pCtx.textAlign = 'left';
+        pCtx.fillText(floorLabel, fX + 5, fY + 10.5);
+        pCtx.restore();
+      }
+
+      // Main Plot Frame
       pCtx.strokeStyle = '#30363d'; pCtx.lineWidth = 1.2; pCtx.strokeRect(plotLeft, plotTop, plotWidth, plotBottom - plotTop);
 
       const yAxisTitle = depthAxisMode === 'log' ? "Ocean Depth (Log m)"
@@ -1671,9 +1755,7 @@
       pCtx.translate(16, (plotTop + plotBottom) / 2); pCtx.rotate(-Math.PI / 2); pCtx.fillText(yAxisTitle, 0, 0); pCtx.restore();
 
       // Horizontal Camera Depth Indicator Line
-      const isUnderwater = cameraGeo.altitude < 0;
-      const minSurfaceDepth = depthAxisMode === 'log' ? LOG_MIN_DEPTH : 0;
-      const clampedDepth = Math.max(minSurfaceDepth, Math.min(maxAxisD, isUnderwater ? cameraGeo.depth : minSurfaceDepth));
+      const clampedDepth = Math.max(minSurfaceD, Math.min(maxAxisD, isUnderwater ? cameraGeo.depth : minSurfaceD));
       const depthPy = pDepthToPixel(clampedDepth);
 
       pCtx.save();
