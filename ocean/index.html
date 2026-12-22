@@ -498,6 +498,9 @@
       <div id="geo-badge" title="Camera Geolocation &amp; Ocean Depth (WGS84 Ellipsoid)">
         0.00°N, 0.00°E | Alt: 300 km
       </div>
+      <div id="raw-debug-badge" style="font-size:0.70rem; color:#8b949e; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:55%;" title="Raw return value from geoPositionForCamera() for debugging">
+        raw: waiting...
+      </div>
     </div>
   </header>
 
@@ -618,6 +621,7 @@
     // Matches ocean_earth.asset WGS84 ellipsoid parameters exactly
     const WGS84_A = 6378137.0;
     const WGS84_B = 6356752.314245;
+    const WGS84_E2 = 1.0 - (WGS84_B * WGS84_B) / (WGS84_A * WGS84_A);
     const DEM_EXAGGERATION = 1.0;
 
     let cameraGeo = {
@@ -632,16 +636,6 @@
       anchor: "Earth",
       rawNavState: null
     };
-
-    function wgs84SeaLevelRadius(latRad) {
-      const cosLat = Math.cos(latRad);
-      const sinLat = Math.sin(latRad);
-      const a2c = WGS84_A * WGS84_A * cosLat;
-      const b2s = WGS84_B * WGS84_B * sinLat;
-      const ac = WGS84_A * cosLat;
-      const bs = WGS84_B * sinLat;
-      return Math.sqrt((a2c * a2c + b2s * b2s) / (ac * ac + bs * bs));
-    }
 
     function formatDistance(meters) {
       if (meters >= 1e9) return (meters / 1e9).toFixed(1) + "M km";
@@ -675,29 +669,60 @@
       return null;
     }
 
-    function cartesianToSphericalGeo(x, y, z) {
-      const r = Math.sqrt(x * x + y * y + z * z);
-      if (r === 0) return null;
-      const latRad = Math.asin(Math.max(-1.0, Math.min(1.0, z / r)));
-      const lonRad = Math.atan2(y, x);
-      const seaLevelR = wgs84SeaLevelRadius(latRad);
-      return {
-        lat: (latRad * 180) / Math.PI,
-        lon: (lonRad * 180) / Math.PI,
-        altitude: r - seaLevelR
-      };
+    function normalizeAltitudeMeters(val) {
+      if (typeof val === 'number' && Number.isFinite(val)) return val;
+      if (typeof val === 'string') {
+        const s = val.trim().toLowerCase();
+        const num = parseFloat(s.replace(/,/g, ''));
+        if (!Number.isFinite(num)) return NaN;
+        if (s.includes('km') || s.includes('kilometer')) return num * 1000.0;
+        if (s.includes('cm') || s.includes('centimeter')) return num * 0.01;
+        if (s.includes('mm') || s.includes('millimeter')) return num * 0.001;
+        return num;
+      }
+      return NaN;
     }
 
-    function sphericalGeoToCartesian(latDeg, lonDeg, radialOffsetMeters) {
+    let lastLoggedRawKey = '';
+
+    // Exact WGS84 geodetic (lat, lon, ellipsoidal height) -> ECEF Cartesian
+    function geodeticToCartesian(latDeg, lonDeg, heightMeters) {
       const latRad = (latDeg * Math.PI) / 180.0;
       const lonRad = (lonDeg * Math.PI) / 180.0;
-      const r = wgs84SeaLevelRadius(latRad) + radialOffsetMeters;
+      const sinLat = Math.sin(latRad);
       const cosLat = Math.cos(latRad);
+      const N = WGS84_A / Math.sqrt(1.0 - WGS84_E2 * sinLat * sinLat);
       return [
-        r * cosLat * Math.cos(lonRad),
-        r * cosLat * Math.sin(lonRad),
-        r * Math.sin(latRad)
+        (N + heightMeters) * cosLat * Math.cos(lonRad),
+        (N + heightMeters) * cosLat * Math.sin(lonRad),
+        (N * (1.0 - WGS84_E2) + heightMeters) * sinLat
       ];
+    }
+
+    // Exact ECEF Cartesian -> WGS84 geodetic (Bowring's method)
+    function cartesianToGeodetic(x, y, z) {
+      const p = Math.sqrt(x * x + y * y);
+      if (p === 0 && z === 0) return null;
+      const lonRad = Math.atan2(y, x);
+      const ep2 = (WGS84_A * WGS84_A - WGS84_B * WGS84_B) / (WGS84_B * WGS84_B);
+      const theta = Math.atan2(z * WGS84_A, p * WGS84_B);
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
+      const latRad = Math.atan2(
+        z + ep2 * WGS84_B * sinT * sinT * sinT,
+        p - WGS84_E2 * WGS84_A * cosT * cosT * cosT
+      );
+      const sinLat = Math.sin(latRad);
+      const cosLat = Math.cos(latRad);
+      const N = WGS84_A / Math.sqrt(1.0 - WGS84_E2 * sinLat * sinLat);
+      const alt = Math.abs(cosLat) > 1e-10
+        ? p / cosLat - N
+        : Math.abs(z) / Math.abs(sinLat) - N * (1.0 - WGS84_E2);
+      return {
+        lat: (latRad * 180.0) / Math.PI,
+        lon: (lonRad * 180.0) / Math.PI,
+        altitude: alt
+      };
     }
 
     function parseNavigationStateToGeo(state) {
@@ -718,7 +743,7 @@
         };
       }
 
-      const geo = cartesianToSphericalGeo(p1, p2, p3);
+      const geo = cartesianToGeodetic(p1, p2, p3);
       if (!geo) return null;
       return {
         lat: geo.lat,
@@ -806,73 +831,109 @@
       syncBadge.classList.toggle('active', active);
     }
 
+    let isSyncInFlight = false;
+
     function startReverseSync() {
-      if (syncInterval) clearInterval(syncInterval);
+      stopReverseSync();
       setSyncStatus(true, "Sync: Live");
 
-      syncInterval = setInterval(async () => {
-        if (!isConnected || isUserInteracting || !openspace) return;
+      const pollLoop = async () => {
+        if (!isConnected) return;
 
-        try {
-          let rawNavState = null;
-          let parsedFromNav = null;
-          let terrainAltitude = null;
+        if (!isUserInteracting && openspace && !isSyncInFlight) {
+          isSyncInFlight = true;
+          try {
+            let parsedGeo = null;
+            let rawNavState = null;
+            let terrainAltitude = null;
 
-          if (openspace.navigation && openspace.navigation.getNavigationState) {
-            rawNavState = await openspace.navigation.getNavigationState();
-            parsedFromNav = parseNavigationStateToGeo(rawNavState);
-          }
+            // 1. Prefer getNavigationState() + exact WGS84 Bowring conversion
+            // (geoPositionForCamera() drops the negative sign underwater in OpenSpace)
+            if (openspace.navigation && openspace.navigation.getNavigationState) {
+              rawNavState = await openspace.navigation.getNavigationState();
+              parsedGeo = parseNavigationStateToGeo(rawNavState);
+            }
 
-          let parsedGeo = parsedFromNav ? { ...parsedFromNav } : null;
-
-          if (openspace.globebrowsing && openspace.globebrowsing.geoPositionForCamera) {
-            try {
+            // 2. Fallback to GlobeBrowsing geoPositionForCamera() only if navigation state is unavailable
+            if (!parsedGeo && openspace.globebrowsing && openspace.globebrowsing.geoPositionForCamera) {
               const rawGeo = await openspace.globebrowsing.geoPositionForCamera();
-              const gVec = extractVec3(rawGeo);
-              if (gVec && gVec.every(Number.isFinite)) {
-                terrainAltitude = gVec[2];
-                if (!parsedGeo) {
-                  parsedGeo = {
-                    lat: gVec[0], lon: gVec[1], altitude: gVec[2], rawRadialOffset: gVec[2],
-                    depth: gVec[2] < 0 ? Math.abs(gVec[2]) : 0, anchor: "Earth", isCartesian: true
-                  };
-                } else {
-                  parsedGeo.lat = gVec[0];
-                  parsedGeo.lon = gVec[1];
-                }
+              const rawLat = Array.isArray(rawGeo) ? rawGeo[0] : (rawGeo?.['1'] ?? rawGeo?.['0'] ?? rawGeo?.x ?? rawGeo?.latitude);
+              const rawLon = Array.isArray(rawGeo) ? rawGeo[1] : (rawGeo?.['2'] ?? rawGeo?.['1'] ?? rawGeo?.y ?? rawGeo?.longitude);
+              const rawAlt = Array.isArray(rawGeo) ? rawGeo[2] : (rawGeo?.['3'] ?? rawGeo?.['2'] ?? rawGeo?.z ?? rawGeo?.altitude ?? rawGeo?.height);
+
+              const lat = Number(rawLat);
+              const lon = Number(rawLon);
+              const altMeters = normalizeAltitudeMeters(rawAlt);
+
+              if (Number.isFinite(lat) && Number.isFinite(lon) && Number.isFinite(altMeters)) {
+                terrainAltitude = altMeters;
+                parsedGeo = {
+                  lat,
+                  lon,
+                  altitude: altMeters,
+                  rawRadialOffset: altMeters,
+                  depth: altMeters < 0 ? Math.abs(altMeters) : 0,
+                  anchor: "Earth",
+                  isCartesian: false
+                };
               }
-            } catch (e) {}
-          }
-
-          if (parsedGeo) {
-            const prevCellKey = getLookupCellKey(cameraGeo.lat, cameraGeo.lon);
-            const newCellKey = getLookupCellKey(parsedGeo.lat, parsedGeo.lon);
-            if (newCellKey !== prevCellKey) {
-              updateOceanProfileForLocation(parsedGeo.lat, parsedGeo.lon, false);
             }
 
-            const waterCol = computePhysicalWaterColumnState(parsedGeo.rawRadialOffset);
-            const depthChanged = Math.abs(waterCol.altitude - cameraGeo.altitude) > 0.25 ||
-                                 Math.abs((waterCol.seafloorDepth ?? 0) - (cameraGeo.seafloorDepth ?? 0)) > 1.0 ||
-                                 waterCol.isUnderground !== cameraGeo.isUnderground;
-
-            cameraGeo = {
-              ...parsedGeo, terrainAltitude, altitude: waterCol.altitude, depth: waterCol.depth,
-              seafloorDepth: waterCol.seafloorDepth, isUnderground: waterCol.isUnderground, rawNavState
-            };
-            updateGeoBadge();
-            updateSpiceMeterUI();
-
-            if (depthChanged || newCellKey !== prevCellKey) {
-              drawProfileChart();
+            const debugBadge = document.getElementById('raw-debug-badge');
+            if (debugBadge && parsedGeo) {
+              debugBadge.textContent = `WGS84 alt: ${parsedGeo.altitude.toFixed(1)} m (${parsedGeo.isCartesian ? 'NavState' : 'GeoPos'})`;
             }
+
+            if (parsedGeo) {
+              const prevCellKey = getLookupCellKey(cameraGeo.lat, cameraGeo.lon);
+              const newCellKey = getLookupCellKey(parsedGeo.lat, parsedGeo.lon);
+              if (newCellKey !== prevCellKey) {
+                updateOceanProfileForLocation(parsedGeo.lat, parsedGeo.lon, false);
+              }
+
+              const waterCol = computePhysicalWaterColumnState(parsedGeo.rawRadialOffset);
+              const depthChanged = Math.abs(waterCol.altitude - cameraGeo.altitude) > 0.25 ||
+                                   Math.abs((waterCol.seafloorDepth ?? 0) - (cameraGeo.seafloorDepth ?? 0)) > 1.0 ||
+                                   waterCol.isUnderground !== cameraGeo.isUnderground;
+
+              cameraGeo = {
+                ...parsedGeo,
+                terrainAltitude,
+                altitude: waterCol.altitude,
+                depth: waterCol.depth,
+                seafloorDepth: waterCol.seafloorDepth,
+                isUnderground: waterCol.isUnderground,
+                rawNavState
+              };
+              updateGeoBadge();
+              updateSpiceMeterUI();
+
+              if (depthChanged || newCellKey !== prevCellKey) {
+                drawProfileChart();
+              }
+            }
+          } catch (e) {
+            // Silently ignore transient disconnects during a poll
+          } finally {
+            isSyncInFlight = false;
           }
-        } catch (e) {}
-      }, 150);
+        }
+
+        // Schedule next poll only after the current one finishes
+        if (isConnected) {
+          syncInterval = setTimeout(pollLoop, 400);
+        }
+      };
+
+      syncInterval = setTimeout(pollLoop, 400);
     }
 
     function stopReverseSync() {
-      if (syncInterval) { clearInterval(syncInterval); syncInterval = null; }
+      if (syncInterval) {
+        clearTimeout(syncInterval);
+        syncInterval = null;
+      }
+      isSyncInFlight = false;
       setSyncStatus(false, "Sync: Offline");
     }
 
@@ -959,7 +1020,8 @@
       if (userClickTimer) clearTimeout(userClickTimer);
       userClickTimer = setTimeout(() => { isUserInteracting = false; setSyncStatus(true, "Sync: Live"); }, 1500);
 
-      const [cx, cy, cz] = sphericalGeoToCartesian(cameraGeo.lat, cameraGeo.lon, radialOffsetMeters);
+      // Use exact WGS84 geodetic-to-ECEF conversion to eliminate ~6–24m dive offset
+      const [cx, cy, cz] = geodeticToCartesian(cameraGeo.lat, cameraGeo.lon, radialOffsetMeters);
 
       if (openspace && openspace.navigation && openspace.navigation.getNavigationState && openspace.navigation.setNavigationState) {
         try {
@@ -1479,7 +1541,7 @@
         const vals = currentProfile.data[key];
         if (!vals || vals.length === 0) return;
         if (targetDepth <= depths[0]) { result[key] = vals[0]; return; }
-        if (targetDepth >= depths[depths.length - 1]) { result[key] = vals[vals.length - 1]; return; }
+        if (targetDepth >= depths[depths.length - 1]) { result[key] = vals[depths.length - 1]; return; }
         for (let i = 0; i < depths.length - 1; i++) {
           if (targetDepth >= depths[i] && targetDepth <= depths[i + 1]) {
             const v0 = vals[i], v1 = vals[i + 1];
