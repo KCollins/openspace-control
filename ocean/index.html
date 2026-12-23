@@ -896,15 +896,38 @@
             let simDateChanged = false;
             if (openspace.time && openspace.time.currentTime) {
               try {
-                const tStr = String(await openspace.time.currentTime());
-                const m = tStr.match(/(\d{4})[-/](\d{2})[-/](\d{2})/);
-                const nextDate = m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+                const rawTime = await openspace.time.currentTime();
+                let nextDate = null;
+
+                const numTime = Number(rawTime);
+                if (Number.isFinite(numTime)) {
+                  // OpenSpace J2000 epoch: 2000-01-01T12:00:00Z (in ms)
+                  const J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
+                  const d = new Date(J2000_MS + numTime * 1000);
+                  if (!Number.isNaN(d.getTime())) {
+                    nextDate = d.toISOString().slice(0, 10);
+                  }
+                } else {
+                  const tStr = String(rawTime);
+                  const mNum = tStr.match(/(\d{4})[-/](\d{2})[-/](\d{2})/);
+                  if (mNum) {
+                    nextDate = `${mNum[1]}-${mNum[2]}-${mNum[3]}`;
+                  } else {
+                    const parsed = new Date(tStr);
+                    if (!Number.isNaN(parsed.getTime())) {
+                      nextDate = parsed.toISOString().slice(0, 10);
+                    }
+                  }
+                }
+
                 if (nextDate && nextDate !== currentSimDateStr) {
                   currentSimDateStr = nextDate;
                   simDateChanged = true;
                   ensureCacheLoadedForSimDate(nextDate);
                 }
-              } catch (e) {}
+              } catch (e) {
+                console.warn("currentTime() failed:", e);
+              }
             }
 
             // 1. Prefer getNavigationState() + exact WGS84 Bowring conversion
