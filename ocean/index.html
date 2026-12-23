@@ -221,8 +221,15 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
       min-height: 24px;
+    }
+    .controls-left-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     #profile-canvas-wrap {
       flex: 1;
@@ -315,7 +322,7 @@
       transition: left 0.12s ease-out, background 0.2s ease;
     }
 
-    /* --- Profile Source Pill, Axis Switch & Single Cache Loader --- */
+    /* --- Profile Source Pill, Axis/Date Switches & Single Cache Loader --- */
     #profile-source-bar { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .axis-mode-group {
       display: inline-flex;
@@ -498,8 +505,16 @@
       <div id="geo-badge" title="Camera Geolocation &amp; Ocean Depth (WGS84 Ellipsoid)">
         0.00°N, 0.00°E | Alt: 300 km
       </div>
-      <div id="raw-debug-badge" style="font-size:0.70rem; color:#8b949e; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:55%;" title="Raw return value from geoPositionForCamera() for debugging">
-        raw: waiting...
+      <div style="display:flex; align-items:center; gap:10px; min-width:0; justify-content:flex-end;">
+        <div id="mult-debug-badge" style="font-size:0.70rem; color:#e3b341; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space:nowrap;" title="Live GEBCO_2026_Bathymetry_DEM Multiplier from OpenSpace">
+          mult: 1.00×
+        </div>
+        <div id="json-debug-badge" style="font-size:0.70rem; color:#79c0ff; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space:nowrap;" title="Filename of the currently active GODAS .json cache file">
+          json: none
+        </div>
+        <div id="raw-debug-badge" style="font-size:0.70rem; color:#8b949e; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:55%;" title="Raw return value from geoPositionForCamera() for debugging">
+          raw: waiting...
+        </div>
       </div>
     </div>
   </header>
@@ -522,18 +537,25 @@
       </div>
 
       <div id="profile-controls-row">
-        <div class="axis-mode-group" title="Switch Ocean Depth Y-Axis Scaling">
-          <span class="axis-mode-label">Y-Axis:</span>
-          <button type="button" class="axis-mode-btn active" data-axis-mode="log">Log</button>
-          <button type="button" class="axis-mode-btn" data-axis-mode="linear">Linear</button>
-          <button type="button" class="axis-mode-btn" data-axis-mode="split" title="Top 50%: Linear 0–300 m | Bottom 50%: Linear 300–6500 m">Split 300m</button>
+        <div class="controls-left-group">
+          <div class="axis-mode-group" title="Switch Ocean Depth Y-Axis Scaling">
+            <span class="axis-mode-label">Y-Axis:</span>
+            <button type="button" class="axis-mode-btn active" data-axis-mode="log">Log</button>
+            <button type="button" class="axis-mode-btn" data-axis-mode="linear">Linear</button>
+            <button type="button" class="axis-mode-btn" data-axis-mode="split" title="Top 50%: Linear 0–300 m | Bottom 50%: Linear 300–6500 m">Split 300m</button>
+          </div>
+          <div class="axis-mode-group" title="Select how cached GODAS dates match OpenSpace simulation time">
+            <span class="axis-mode-label">Dates:</span>
+            <button type="button" class="date-mode-btn axis-mode-btn active" data-date-mode="exact">Exact dates</button>
+            <button type="button" class="date-mode-btn axis-mode-btn" data-date-mode="annual">Annual Variation</button>
+          </div>
         </div>
         <div id="profile-source-bar">
           <div id="profile-source-pill" class="fallback">
             <span id="profile-source-text">Fallback Climatology (0.0°, 0.0°)</span>
           </div>
-          <button id="load-cache-btn" type="button" title="Select local godas_profile_cache.json file">Load godas_profile_cache.json</button>
-          <input type="file" id="cache-file-input" accept=".json,application/json" style="display:none;" />
+          <button id="load-cache-btn" type="button" title="Select local GODAS JSON cache files">Load GODAS Cache JSON</button>
+          <input type="file" id="cache-file-input" accept=".json,application/json" multiple style="display:none;" />
         </div>
       </div>
     </div>
@@ -622,7 +644,11 @@
     const WGS84_A = 6378137.0;
     const WGS84_B = 6356752.314245;
     const WGS84_E2 = 1.0 - (WGS84_B * WGS84_B) / (WGS84_A * WGS84_A);
-    const DEM_EXAGGERATION = 1.0;
+    let demExaggeration = 1.0;
+    const BATHYMETRY_MULT_PROP = 'Scene.Earth.Renderable.Layers.HeightLayers.GEBCO_2026_Bathymetry_DEM.Settings.Multiplier';
+
+    let dateMatchMode = 'exact'; // 'exact' | 'annual'
+    let currentSimDateStr = null;
 
     let cameraGeo = {
       lat: 0.0,
@@ -682,8 +708,6 @@
       }
       return NaN;
     }
-
-    let lastLoggedRawKey = '';
 
     // Exact WGS84 geodetic (lat, lon, ellipsoidal height) -> ECEF Cartesian
     function geodeticToCartesian(latDeg, lonDeg, heightMeters) {
@@ -770,7 +794,7 @@
         return { altitude: rawRadialOffset, depth: 0, seafloorDepth, isUnderground: false };
       }
 
-      const physicalDepth = Math.abs(rawRadialOffset) / DEM_EXAGGERATION;
+      const physicalDepth = Math.abs(rawRadialOffset) / demExaggeration;
       const isUnderground = typeof seafloorDepth === 'number' && seafloorDepth > 0 && physicalDepth > seafloorDepth;
       return { altitude: -physicalDepth, depth: physicalDepth, seafloorDepth, isUnderground };
     }
@@ -847,6 +871,42 @@
             let rawNavState = null;
             let terrainAltitude = null;
 
+            // Poll live bathymetry exaggeration multiplier
+            const multBadge = document.getElementById('mult-debug-badge');
+            if (openspace.getPropertyValueSingle || openspace.getPropertyValue) {
+              try {
+                const fn = openspace.getPropertyValueSingle || openspace.getPropertyValue;
+                const mRaw = await fn(BATHYMETRY_MULT_PROP);
+                const mVal = Number(
+                  Array.isArray(mRaw) ? mRaw[0]
+                  : (mRaw && typeof mRaw === 'object' ? (mRaw['1'] ?? mRaw.value ?? mRaw.Value) : mRaw)
+                );
+                if (Number.isFinite(mVal) && mVal > 0) {
+                  demExaggeration = mVal;
+                  if (multBadge) multBadge.textContent = `mult: ${demExaggeration.toFixed(2)}×`;
+                } else if (multBadge) {
+                  multBadge.textContent = `mult: bad(${JSON.stringify(mRaw)})`;
+                }
+              } catch (e) {
+                if (multBadge) multBadge.textContent = `mult: err(${e.message || e})`;
+              }
+            }
+
+            // Poll OpenSpace simulation time (YYYY-MM-DD)
+            let simDateChanged = false;
+            if (openspace.time && openspace.time.currentTime) {
+              try {
+                const tStr = String(await openspace.time.currentTime());
+                const m = tStr.match(/(\d{4})[-/](\d{2})[-/](\d{2})/);
+                const nextDate = m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+                if (nextDate && nextDate !== currentSimDateStr) {
+                  currentSimDateStr = nextDate;
+                  simDateChanged = true;
+                  ensureCacheLoadedForSimDate(nextDate);
+                }
+              } catch (e) {}
+            }
+
             // 1. Prefer getNavigationState() + exact WGS84 Bowring conversion
             // (geoPositionForCamera() drops the negative sign underwater in OpenSpace)
             if (openspace.navigation && openspace.navigation.getNavigationState) {
@@ -881,13 +941,14 @@
 
             const debugBadge = document.getElementById('raw-debug-badge');
             if (debugBadge && parsedGeo) {
-              debugBadge.textContent = `WGS84 alt: ${parsedGeo.altitude.toFixed(1)} m (${parsedGeo.isCartesian ? 'NavState' : 'GeoPos'})`;
+              const datePart = currentSimDateStr ? ` | sim: ${currentSimDateStr}` : '';
+              debugBadge.textContent = `WGS84 alt: ${parsedGeo.altitude.toFixed(1)} m (${parsedGeo.isCartesian ? 'NavState' : 'GeoPos'})${datePart}`;
             }
 
             if (parsedGeo) {
               const prevCellKey = getLookupCellKey(cameraGeo.lat, cameraGeo.lon);
               const newCellKey = getLookupCellKey(parsedGeo.lat, parsedGeo.lon);
-              if (newCellKey !== prevCellKey) {
+              if (newCellKey !== prevCellKey || simDateChanged) {
                 updateOceanProfileForLocation(parsedGeo.lat, parsedGeo.lon, false);
               }
 
@@ -908,7 +969,7 @@
               updateGeoBadge();
               updateSpiceMeterUI();
 
-              if (depthChanged || newCellKey !== prevCellKey) {
+              if (depthChanged || newCellKey !== prevCellKey || simDateChanged) {
                 drawProfileChart();
               }
             }
@@ -1001,7 +1062,7 @@
 
     async function diveToOceanDepth(targetDepthMeters) {
       const clampedTarget = Math.max(0.5, targetDepthMeters);
-      const radialOffsetMeters = -clampedTarget * DEM_EXAGGERATION;
+      const radialOffsetMeters = -clampedTarget * demExaggeration;
 
       cameraGeo.altitude = -clampedTarget;
       cameraGeo.depth = clampedTarget;
@@ -1064,6 +1125,7 @@
     const SPLIT_KNEE_DEPTH = 300.0;
     const SPLIT_GAP_PX = 10;
     const CACHE_FILENAME = "godas_profile_cache.json";
+    const CACHE_DIR = "./godas_cache";
 
     const profileVars = {
       temp: { label: "Temp", unit: "°C", color: "#ff7b72", enabled: true, defaultRange: [-1, 30] },
@@ -1090,6 +1152,19 @@
     ];
 
     let godasCache = null;
+    let activeJsonFilename = 'none';
+    let cacheManifest = null;
+    const loadedYearCaches = new Map();
+    const loadedMonthCaches = new Map();
+    const loadedPentadCaches = new Map();
+    const inFlightFetches = new Set();
+
+    function updateJsonDebugBadge(filename) {
+      activeJsonFilename = filename || 'none';
+      const el = document.getElementById('json-debug-badge');
+      if (el) el.textContent = `json: ${activeJsonFilename}`;
+    }
+
     let currentProfile = null;
     let hoverCursor = null;
 
@@ -1393,13 +1468,177 @@
       };
     }
 
+    // =========================================================================
+    // MULTI-YEAR & PENTAD CACHE MANAGER (./godas_cache/)
+    // =========================================================================
+    async function loadCacheManifest() {
+      try {
+        const resp = await fetch(`${CACHE_DIR}/manifest.json`, { cache: "no-store" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        cacheManifest = await resp.json();
+        const yCount = Object.keys(cacheManifest.years || {}).length;
+        const mCount = Object.keys(cacheManifest.months || {}).length;
+        const pCount = Object.keys(cacheManifest.pentads || {}).length;
+        const btn = document.getElementById('load-cache-btn');
+        const parts = [];
+        if (yCount) parts.push(`${yCount} yrs`);
+        if (mCount) parts.push(`${mCount} mos`);
+        if (pCount) parts.push(`${pCount} pentad`);
+        btn.textContent = `Archive Ready (${parts.join(', ') || '0'})`;
+        btn.style.borderColor = '#238636';
+        btn.style.color = '#56d364';
+        ensureCacheLoadedForSimDate(currentSimDateStr);
+      } catch (e) {
+        // Fallback to single root godas_profile_cache.json if no manifest exists
+        tryAutoLoadLocalCache();
+      }
+    }
+
+    async function fetchAndStoreCache(url, targetMap, key, label) {
+      if (targetMap.has(key) || inFlightFetches.has(url)) return;
+      inFlightFetches.add(url);
+      const pill = document.getElementById('profile-source-pill');
+      const pillText = document.getElementById('profile-source-text');
+      pill.className = 'fallback';
+      pillText.textContent = `Loading ${label}...`;
+
+      try {
+        const resp = await fetch(url, { cache: "default" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        data._sourceFilename = url.split('/').pop();
+        targetMap.set(key, data);
+        godasCache = data;
+        updateJsonDebugBadge(data._sourceFilename);
+        updateOceanProfileForLocation(cameraGeo.lat, cameraGeo.lon);
+      } catch (err) {
+        console.warn(`Could not load ${url}:`, err);
+      } finally {
+        inFlightFetches.delete(url);
+      }
+    }
+
+    function ensureCacheLoadedForSimDate(simDateStr) {
+      if (!simDateStr || !cacheManifest) return;
+      const yearStr = simDateStr.slice(0, 4);
+      const ymStr = simDateStr.slice(0, 7);
+
+      // Priority 1: pentad file for YYYY-MM
+      if (cacheManifest.pentads && cacheManifest.pentads[ymStr] && !loadedPentadCaches.has(ymStr)) {
+        fetchAndStoreCache(
+          `${CACHE_DIR}/${cacheManifest.pentads[ymStr]}`,
+          loadedPentadCaches,
+          ymStr,
+          `Pentad ${ymStr}`
+        );
+      }
+      // Priority 2: per-month file for YYYY-MM
+      if (cacheManifest.months && cacheManifest.months[ymStr] && !loadedMonthCaches.has(ymStr)) {
+        fetchAndStoreCache(
+          `${CACHE_DIR}/${cacheManifest.months[ymStr]}`,
+          loadedMonthCaches,
+          ymStr,
+          `GODAS ${ymStr}`
+        );
+      }
+      // Priority 3: yearly monthly file for YYYY
+      if (cacheManifest.years && cacheManifest.years[yearStr] && !loadedYearCaches.has(yearStr)) {
+        fetchAndStoreCache(
+          `${CACHE_DIR}/${cacheManifest.years[yearStr]}`,
+          loadedYearCaches,
+          yearStr,
+          `GODAS ${yearStr}`
+        );
+      }
+    }
+
+    function resolveActiveSnapshot() {
+      if (currentSimDateStr) {
+        const yearStr = currentSimDateStr.slice(0, 4);
+        const ymStr = currentSimDateStr.slice(0, 7);
+
+        // 1. Prefer pentad snapshot if available for this exact YYYY-MM
+        const pentadCache = loadedPentadCaches.get(ymStr);
+        if (pentadCache && pentadCache.snapshots) {
+          const dates = Object.keys(pentadCache.snapshots).sort();
+          let best = dates[0];
+          for (const d of dates) if (d <= currentSimDateStr) best = d;
+          godasCache = pentadCache;
+          updateJsonDebugBadge(pentadCache._sourceFilename || 'pentad.json');
+          return {
+            cells: pentadCache.snapshots[best],
+            label: `${best} (Pentad)`,
+            reason: "Land / Out of Grid — Fallback"
+          };
+        }
+        // 2. Prefer per-month file if available for this YYYY-MM
+        const monthCache = loadedMonthCaches.get(ymStr);
+        if (monthCache && monthCache.snapshots) {
+          const dates = Object.keys(monthCache.snapshots).sort();
+          const best = dates.filter(d => d <= currentSimDateStr).pop() || dates[0];
+          godasCache = monthCache;
+          updateJsonDebugBadge(monthCache._sourceFilename || `godas_${ymStr.replace('-', '_')}.json`);
+          return {
+            cells: monthCache.snapshots[best],
+            label: dateMatchMode === 'annual' ? `${best} (Annual)` : best,
+            reason: "Land / Out of Grid — Fallback"
+          };
+        }
+        // 3. Otherwise use the yearly monthly cache for this year
+        const yearCache = loadedYearCaches.get(yearStr);
+        if (yearCache && yearCache.snapshots) {
+          const dates = Object.keys(yearCache.snapshots).sort();
+          godasCache = yearCache;
+          updateJsonDebugBadge(yearCache._sourceFilename || 'monthly.json');
+          if (dateMatchMode === 'annual') {
+            const simMonth = currentSimDateStr.slice(5, 7);
+            const match = dates.find(d => d.slice(5, 7) === simMonth);
+            if (match) {
+              return { cells: yearCache.snapshots[match], label: `${match} (Annual)`, reason: "Land / Out of Grid — Fallback" };
+            }
+          } else {
+            let best = dates[0];
+            for (const d of dates) if (d <= currentSimDateStr) best = d;
+            return { cells: yearCache.snapshots[best], label: best, reason: "Land / Out of Grid — Fallback" };
+          }
+        }
+      }
+
+      // 3. Fallback to any manually loaded single godasCache
+      if (godasCache && godasCache._sourceFilename) {
+        updateJsonDebugBadge(godasCache._sourceFilename);
+      }
+      if (godasCache && godasCache.cells) {
+        return {
+          cells: godasCache.cells,
+          label: (godasCache.meta.start_date && godasCache.meta.end_date)
+            ? `${godasCache.meta.start_date.slice(0, 7)}..${godasCache.meta.end_date.slice(0, 7)}`
+            : "GODAS",
+          reason: "Land / Out of Grid — Fallback"
+        };
+      }
+      if (godasCache && godasCache.snapshots) {
+        const dates = Object.keys(godasCache.snapshots).sort();
+        const best = currentSimDateStr
+          ? (dates.filter(d => d <= currentSimDateStr).pop() || dates[0])
+          : dates[0];
+        return { cells: godasCache.snapshots[best], label: best, reason: "Land / Out of Grid — Fallback" };
+      }
+
+      return { cells: null, label: null, reason: "No Cache Loaded — Fallback" };
+    }
+
     function lookupCachedOceanColumn(lat, lon) {
-      if (!godasCache || !godasCache.meta || !godasCache.cells) return null;
+      const snap = resolveActiveSnapshot();
+      if (!snap.cells || !godasCache || !godasCache.meta) {
+        return { profile: null, reason: snap.reason || "No Cache Loaded — Fallback" };
+      }
+
       const wrappedLon = ((lon % 360) + 360) % 360;
       const yi = findNearestIndex(godasCache.meta.lats, lat);
       const xi = findNearestIndex(godasCache.meta.lons, wrappedLon);
 
-      let cell = godasCache.cells[`${yi}_${xi}`];
+      let cell = snap.cells[`${yi}_${xi}`];
       let matchedLat = godasCache.meta.lats[yi], matchedLon = godasCache.meta.lons[xi];
 
       if (!cell) {
@@ -1407,7 +1646,7 @@
         for (let dy = -2; dy <= 2; dy++) {
           for (let dx = -2; dx <= 2; dx++) {
             const ny = yi + dy, nx = (xi + dx + godasCache.meta.lons.length) % godasCache.meta.lons.length;
-            const candidate = godasCache.cells[`${ny}_${nx}`];
+            const candidate = snap.cells[`${ny}_${nx}`];
             if (candidate) {
               const dLat = godasCache.meta.lats[ny] - lat;
               const dLon = ((godasCache.meta.lons[nx] - wrappedLon + 540) % 360) - 180;
@@ -1417,31 +1656,34 @@
           }
         }
       }
-      if (!cell || !Array.isArray(cell.z) || cell.z.length < 2) return null;
+      if (!cell || !Array.isArray(cell.z) || cell.z.length < 2) {
+        return { profile: null, reason: "Land / Out of Grid — Fallback" };
+      }
 
       const displayLon = matchedLon > 180 ? matchedLon - 360 : matchedLon;
-      const rangeTag = (godasCache.meta.start_date && godasCache.meta.end_date)
-        ? `${godasCache.meta.start_date.slice(0, 7)}..${godasCache.meta.end_date.slice(0, 7)}` : "GODAS";
+      const rangeTag = snap.label || "GODAS";
 
       return {
-        isCachedData: true,
-        sourceLabel: `NOAA GODAS Cache [${rangeTag}] @ ${matchedLat.toFixed(1)}°, ${displayLon.toFixed(1)}°`,
-        depths: cell.z,
-        data: { temp: cell.temp || [], salt: cell.salt || [], ucur: cell.ucur || [], vcur: cell.vcur || [], dzdt: cell.dzdt || [] },
-        horizons: cell.horizons || computeFallbackHorizons(matchedLat, matchedLon, cell.z, cell.temp || [], cell.salt || [])
+        profile: {
+          isCachedData: true,
+          sourceLabel: `NOAA GODAS Cache [${rangeTag}] @ ${matchedLat.toFixed(1)}°, ${displayLon.toFixed(1)}°`,
+          depths: cell.z,
+          data: { temp: cell.temp || [], salt: cell.salt || [], ucur: cell.ucur || [], vcur: cell.vcur || [], dzdt: cell.dzdt || [] },
+          horizons: cell.horizons || computeFallbackHorizons(matchedLat, matchedLon, cell.z, cell.temp || [], cell.salt || [])
+        },
+        reason: null
       };
     }
 
     function updateOceanProfileForLocation(lat, lon, shouldRedraw = true) {
       const pill = document.getElementById('profile-source-pill');
       const pillText = document.getElementById('profile-source-text');
-      const cachedCol = lookupCachedOceanColumn(lat, lon);
-      if (cachedCol) {
-        currentProfile = cachedCol;
-        pill.className = 'live'; pillText.textContent = cachedCol.sourceLabel;
+      const lookup = lookupCachedOceanColumn(lat, lon);
+      if (lookup.profile) {
+        currentProfile = lookup.profile;
+        pill.className = 'live'; pillText.textContent = lookup.profile.sourceLabel;
       } else {
-        const reason = godasCache ? "Land / Out of Grid — Fallback" : "No Cache Loaded — Fallback";
-        currentProfile = generateFallbackProfile(lat, lon, reason);
+        currentProfile = generateFallbackProfile(lat, lon, lookup.reason);
         pill.className = 'fallback'; pillText.textContent = currentProfile.sourceLabel;
       }
 
@@ -1455,11 +1697,20 @@
       if (shouldRedraw) drawProfileChart();
     }
 
-    function ingestGodasCachePayload(parsedJson) {
-      if (!parsedJson || !parsedJson.meta || !parsedJson.cells) throw new Error("Invalid GODAS cache JSON structure");
+    function ingestGodasCachePayload(parsedJson, filename = null) {
+      if (!parsedJson || !parsedJson.meta || (!parsedJson.cells && !parsedJson.snapshots)) {
+        throw new Error("Invalid GODAS cache JSON structure");
+      }
+      if (filename) parsedJson._sourceFilename = filename;
       godasCache = parsedJson;
+      if (parsedJson._sourceFilename) updateJsonDebugBadge(parsedJson._sourceFilename);
       const btn = document.getElementById('load-cache-btn');
-      btn.textContent = `Cache Active (${Object.keys(parsedJson.cells).length.toLocaleString()} cells)`;
+      if (parsedJson.snapshots) {
+        const count = Object.keys(parsedJson.snapshots).length;
+        btn.textContent = `Cache Active (${count} ${parsedJson.meta.time_mode || 'time'} slices)`;
+      } else {
+        btn.textContent = `Cache Active (${Object.keys(parsedJson.cells).length.toLocaleString()} cells)`;
+      }
       btn.style.borderColor = '#238636'; btn.style.color = '#56d364';
       updateOceanProfileForLocation(cameraGeo.lat, cameraGeo.lon);
     }
@@ -1468,7 +1719,7 @@
       try {
         const resp = await fetch(`./${CACHE_FILENAME}`, { cache: "no-store" });
         if (!resp.ok) return;
-        ingestGodasCachePayload(await resp.json());
+        ingestGodasCachePayload(await resp.json(), CACHE_FILENAME);
       } catch (e) {}
     }
 
@@ -1916,26 +2167,75 @@
       }
     });
 
-    document.querySelectorAll('.axis-mode-btn').forEach(btn => {
+    document.querySelectorAll('.axis-mode-btn[data-axis-mode]').forEach(btn => {
       btn.addEventListener('click', () => {
         const mode = btn.dataset.axisMode;
         if (!mode || mode === depthAxisMode) return;
         depthAxisMode = mode;
-        document.querySelectorAll('.axis-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.axisMode === mode));
+        document.querySelectorAll('.axis-mode-btn[data-axis-mode]').forEach(b => b.classList.toggle('active', b.dataset.axisMode === mode));
         drawProfileChart();
+      });
+    });
+
+    document.querySelectorAll('.date-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.dateMode;
+        if (!mode || mode === dateMatchMode) return;
+        dateMatchMode = mode;
+        document.querySelectorAll('.date-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.dateMode === mode));
+        updateOceanProfileForLocation(cameraGeo.lat, cameraGeo.lon);
       });
     });
 
     document.getElementById('load-cache-btn').addEventListener('click', () => document.getElementById('cache-file-input').click());
     document.getElementById('cache-file-input').addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try { ingestGodasCachePayload(JSON.parse(String(reader.result))); }
-        catch (err) { alert(`Failed to parse GODAS cache JSON: ${err.message}`); }
-      };
-      reader.readAsText(file);
+      const files = Array.from(e.target.files || []);
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            parsed._sourceFilename = file.name;
+            const btn = document.getElementById('load-cache-btn');
+
+            if (parsed.meta && parsed.meta.time_mode === 'pentad' && parsed.meta.year && parsed.meta.month) {
+              const key = `${parsed.meta.year}-${String(parsed.meta.month).padStart(2, '0')}`;
+              loadedPentadCaches.set(key, parsed);
+              godasCache = parsed;
+              updateJsonDebugBadge(file.name);
+              btn.textContent = `Loaded Pentad ${key} (${Object.keys(parsed.snapshots || {}).length} slices)`;
+              btn.style.borderColor = '#238636';
+              btn.style.color = '#56d364';
+            } 
+            else if (parsed.meta && parsed.meta.time_mode === 'monthly' && parsed.meta.year && parsed.meta.month) {
+              const key = `${parsed.meta.year}-${String(parsed.meta.month).padStart(2, '0')}`;
+              loadedMonthCaches.set(key, parsed);
+              godasCache = parsed;
+              updateJsonDebugBadge(file.name);
+              btn.textContent = `Loaded ${key} (${Object.keys(parsed.snapshots || {}).length} slice)`;
+              btn.style.borderColor = '#238636';
+              btn.style.color = '#56d364';
+            }
+            else if (parsed.meta && parsed.meta.time_mode === 'monthly' && parsed.meta.year) {
+              const key = String(parsed.meta.year);
+              loadedYearCaches.set(key, parsed);
+              godasCache = parsed;
+              updateJsonDebugBadge(file.name);
+              btn.textContent = `Loaded ${key} (${Object.keys(parsed.snapshots || {}).length} slices)`;
+              btn.style.borderColor = '#238636';
+              btn.style.color = '#56d364';
+            } else {
+              ingestGodasCachePayload(parsed, file.name);
+            }
+            updateOceanProfileForLocation(cameraGeo.lat, cameraGeo.lon);
+          } catch (err) {
+            alert(`Failed to parse ${file.name}: ${err.message}`);
+          }
+        };
+        reader.readAsText(file);
+      });
+      // Allow re-selecting the same file again
+      e.target.value = '';
     });
 
     document.querySelectorAll('#profile-toggles .toggle-btn').forEach(btn => {
@@ -1976,7 +2276,7 @@
       resizeProfileCanvas();
       updateGeoBadge();
       updateOceanProfileForLocation(cameraGeo.lat, cameraGeo.lon);
-      tryAutoLoadLocalCache();
+      loadCacheManifest();
       initOpenSpaceConnection(getConfiguredPort());
     });
   </script>
