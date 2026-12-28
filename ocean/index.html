@@ -1,313 +1,2422 @@
-#!/usr/bin/env python3
-"""
-Copernicus Marine Service (CMEMS) Global Ocean Biogeochemistry Hindcast
-Per-Month Cache Builder for OpenSpace Ocean Profile Navigator.
-
-Downloads monthly global 3D biogeochemical profiles (Nitrate, Phosphate, Silicate,
-Dissolved Oxygen, pH) from GLOBAL_MULTIYEAR_BGC_001_029
-(`cmems_mod_glo_bgc_my_0.25deg_P1M-m`), saves one JSON file per month into
-`./bgc_cache/bgc_YYYY_MM.json`, and skips months that already exist so
-downloads can be safely stopped and resumed.
-
-Authentication:
-    export COPERNICUSMARINE_SERVICE_USERNAME="your_username"
-    export COPERNICUSMARINE_SERVICE_PASSWORD="your_password"
-
-Usage:
-    pip install copernicusmarine xarray netcdf4 tqdm
-    python3 fetch_bgc_cache.py
-"""
-
-import json
-import math
-import os
-import re
-import sys
-import time
-from datetime import datetime, timezone
-
-try:
-    from tqdm import tqdm
-    HAS_TQDM = True
-except ImportError:
-    HAS_TQDM = False
-
-try:
-    import copernicusmarine
-    import numpy as np
-except ImportError as exc:
-    print(
-        f"Missing required dependency: {exc}\n"
-        "Install with: pip install copernicusmarine xarray netcdf4 tqdm",
-        file=sys.stderr,
-    )
-    sys.exit(1)
-
-# ==============================================================================
-# USER CONFIGURATION
-# ==============================================================================
-START_YEAR = 1993
-END_YEAR = 2024
-
-CACHE_DIR = "bgc_cache"
-SKIP_EXISTING = True  # Set False to overwrite existing bgc_YYYY_MM.json files
-
-# Full native resolution (0.25 deg x 0.25 deg, 75 depth levels).
-# Note: at stride 1, a single monthly JSON file can be very large (hundreds of MB).
-# Increase LAT_STRIDE / LON_STRIDE (e.g., 4 for 1 deg, 8 for 2 deg) if needed.
-LAT_STRIDE = 1
-LON_STRIDE = 1
-DEPTH_STRIDE = 1
-
-DATASET_ID = "cmems_mod_glo_bgc_my_0.25deg_P1M-m"
-
-# Verified variables in cmems_mod_glo_bgc_my_0.25deg_P1M-m (version 202406):
-# ['chl', 'fe', 'no3', 'nppv', 'o2', 'ph', 'phyc', 'po4', 'si', 'spco2']
-VARS = {
-    "no3": "no3",  # Nitrate (mmol m-3)
-    "po4": "po4",  # Phosphate (mmol m-3)
-    "si": "si",    # Dissolved Silicon / Silicate (mmol m-3)
-    "o2": "o2",    # Dissolved Oxygen (mmol m-3)
-    "ph": "ph",    # pH (total scale)
-}
-
-# Decimal rounding precision per variable to keep JSON sizes manageable
-ROUND_DIGITS = {
-    "no3": 2,
-    "po4": 3,
-    "si": 2,
-    "o2": 1,
-    "ph": 3,
-    "chl": 3,
-    "fe": 4,
-    "phyc": 2,
-}
-# ==============================================================================
-
-
-def log(msg: str):
-    if HAS_TQDM:
-        tqdm.write(msg)
-    else:
-        print(msg, flush=True)
-
-
-def iter_with_progress(iterable, desc="", total=None, unit="it", leave=True):
-    if HAS_TQDM:
-        return tqdm(iterable, desc=desc, total=total, unit=unit, leave=leave)
-    return iterable
-
-
-def check_credentials():
-    user = os.environ.get("COPERNICUSMARINE_SERVICE_USERNAME")
-    pw = os.environ.get("COPERNICUSMARINE_SERVICE_PASSWORD")
-    if not user or not pw:
-        log(
-            "[warn] COPERNICUSMARINE_SERVICE_USERNAME and/or "
-            "COPERNICUSMARINE_SERVICE_PASSWORD not set in environment.\n"
-            "       Falling back to any saved `copernicusmarine login` credentials."
-        )
-    return user, pw
-
-
-def verify_variables(user, pw):
-    """Fail fast before looping over years if any configured variable is missing."""
-    kwargs = {"dataset_id": DATASET_ID}
-    if user:
-        kwargs["username"] = user
-    if pw:
-        kwargs["password"] = pw
-
-    log(f"Verifying variables in {DATASET_ID}...")
-    ds = copernicusmarine.open_dataset(**kwargs)
-    try:
-        available = set(str(v) for v in ds.data_vars)
-        missing = [f"{k}->{v}" for k, v in VARS.items() if v not in available]
-        if missing:
-            log(f"[error] Missing variable(s): {', '.join(missing)}")
-            log(f"        Available variables: {sorted(available)}")
-            sys.exit(1)
-        log(f"[ok] All {len(VARS)} variables verified: {', '.join(VARS.values())}")
-    finally:
-        ds.close()
-
-
-def update_manifest():
-    """Scan CACHE_DIR and write manifest.json listing available bgc_YYYY_MM.json files."""
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    months = {}
-    for fname in sorted(os.listdir(CACHE_DIR)):
-        if not fname.endswith(".json") or fname == "manifest.json":
-            continue
-        m_mo = re.match(r"^bgc_(\d{4})_(\d{2})\.json$", fname)
-        if m_mo:
-            months[f"{m_mo.group(1)}-{m_mo.group(2)}"] = fname
-
-    manifest = {
-        "updated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "source": f"Copernicus Marine {DATASET_ID}",
-        "months": months,
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenSpace Ocean Vertical Profile Navigator</title>
+  
+  <script src="https://unpkg.com/openspace-api-js@latest/dist/openspace-api.js" 
+          onerror="console.warn('CDN offline or blocked. Falling back to native WebSocket driver.');"></script>
+  
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #0b0e14;
+      color: #e0e6ed;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
     }
-    manifest_path = os.path.join(CACHE_DIR, "manifest.json")
-    with open(manifest_path, "w", encoding="utf-8") as out:
-        json.dump(manifest, out, indent=2)
-
-
-def open_month_dataset(cmems_vars: list, start_iso: str, end_iso: str, user, pw):
-    kwargs = {
-        "dataset_id": DATASET_ID,
-        "variables": cmems_vars,
-        "start_datetime": start_iso,
-        "end_datetime": end_iso,
+    header {
+      padding: 8px 18px;
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
     }
-    if user:
-        kwargs["username"] = user
-    if pw:
-        kwargs["password"] = pw
-    return copernicusmarine.open_dataset(**kwargs)
+    .header-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      min-height: 26px;
+    }
+    .header-geo-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 24px;
+    }
+    h1 { font-size: 1.0rem; font-weight: 600; color: #58a6ff; white-space: nowrap; }
+    .status-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .header-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 0.76rem;
+      color: #8b949e;
+    }
+    .header-control input[type="number"] {
+      width: 52px;
+      background: transparent;
+      border: none;
+      color: #e0e6ed;
+      font-size: 0.78rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      outline: none;
+      text-align: center;
+    }
+    .header-control input[type="number"]::-webkit-inner-spin-button,
+    .header-control input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .mini-btn {
+      background: #21262d;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 0.72rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .mini-btn:hover {
+      background: #292f38;
+      border-color: #58a6ff;
+      color: #58a6ff;
+    }
+    #geo-badge {
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: 6px;
+      background: #0d1117;
+      color: #79c0ff;
+      border: 1px solid #30363d;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    #geo-badge.underwater {
+      color: #56d4dd;
+      border-color: #39c5cf;
+      background: rgba(57, 197, 207, 0.1);
+    }
+    #sync-badge {
+      font-size: 0.74rem;
+      padding: 3px 8px;
+      border-radius: 10px;
+      background: #21262d;
+      color: #8b949e;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #30363d;
+      white-space: nowrap;
+    }
+    #sync-badge.active {
+      color: #58a6ff;
+      border-color: #1f6feb;
+    }
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #8b949e;
+    }
+    #sync-badge.active .pulse-dot {
+      background: #58a6ff;
+      box-shadow: 0 0 6px #58a6ff;
+    }
+    #status-badge {
+      font-size: 0.76rem;
+      padding: 4px 10px;
+      border-radius: 12px;
+      background: #3d1a1a;
+      color: #ff7b72;
+      transition: all 0.3s ease;
+      white-space: nowrap;
+    }
+    #status-badge.connected {
+      background: #123d1c;
+      color: #56d364;
+    }
 
+    /* --- RIDICULOUS HEADER TAKEOVER SPICE NEEDLE OVERLAY --- */
+    #ridiculous-spice-takeover {
+      display: none;
+      width: 100%;
+      background: radial-gradient(ellipse at 50% 85%, #1d2636 0%, #0d1117 65%, #090c11 100%);
+      border-bottom: 2px solid #39c5cf;
+      padding: 8px 18px 10px 18px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      flex-shrink: 0;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), inset 0 0 40px rgba(57, 197, 207, 0.08);
+    }
+    body.ridiculous-needle-mode header { display: none; }
+    body.ridiculous-needle-mode #ridiculous-spice-takeover { display: flex; }
+    body.ridiculous-needle-mode #spice-meter-card { display: none; }
+    .takeover-top-strip {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      color: #8b949e;
+      margin-bottom: 2px;
+      gap: 10px;
+    }
+    .takeover-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: rgba(13, 17, 23, 0.85);
+      border: 1px solid #30363d;
+      padding: 2px 8px;
+      border-radius: 6px;
+      color: #79c0ff;
+      white-space: nowrap;
+    }
+    .takeover-hint {
+      color: #8b949e;
+      font-style: italic;
+      white-space: nowrap;
+    }
+    #ridiculous-gauge-canvas {
+      display: block;
+      width: 100%;
+      max-width: 780px;
+      height: 196px;
+      cursor: pointer;
+    }
 
-def build_month(year: int, month: int, user, pw):
-    out_path = os.path.join(CACHE_DIR, f"bgc_{year:04d}_{month:02d}.json")
-    if SKIP_EXISTING and os.path.exists(out_path) and os.path.getsize(out_path) > 1024:
-        return "skipped", os.path.getsize(out_path)
+    /* --- Full-Height Vertical Profile Area --- */
+    #profile-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+      background: #090c11;
+    }
+    #profile-top-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 7px 18px 6px 18px;
+      background: #0d1117;
+      border-bottom: 1px solid #1f242d;
+      flex-shrink: 0;
+    }
+    #profile-controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 24px;
+    }
+    .controls-left-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    #profile-canvas-wrap {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+    #profile-chart { display: block; width: 100%; height: 100%; cursor: crosshair; }
 
-    start_iso = f"{year:04d}-{month:02d}-01T00:00:00"
-    end_iso = f"{year:04d}-12-31T23:59:59" if month == 12 else f"{year:04d}-{month + 1:02d}-01T00:00:00"
+    /* --- Full-Width Dedicated Spice Meter Box Above Vertical Profiles --- */
+    #spice-meter-card {
+      width: 100%;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 7px;
+      padding: 5px 12px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+    #spice-meter-card:hover { box-shadow: 0 0 0 1px rgba(88, 166, 255, 0.45); }
+    #spice-meter-card.inactive { background: #12151a; border-color: #262b33; }
+    #spice-meter-card.inactive .spice-title,
+    #spice-meter-card.inactive .spice-end-minty,
+    #spice-meter-card.inactive .spice-end-spicy,
+    #spice-meter-card.inactive #spice-readout { color: #6e7681; }
+    #spice-meter-card.inactive .spice-track { background: #2b313a; border-color: #363d47; }
+    #spice-meter-card.inactive #spice-dot { background: #6e7681; border-color: #161b22; box-shadow: none; }
+    #spice-meter-card.active { background: #161b22; border-color: #39c5cf; }
+    .spice-header-row {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.72rem;
+      color: #8b949e;
+      gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      min-width: 225px;
+    }
+    .spice-title { font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: #c9d1d9; }
+    #spice-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      color: #79c0ff;
+      font-weight: 600;
+    }
+    .spice-track-row {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.70rem;
+      font-weight: 600;
+      min-width: 0;
+    }
+    .spice-end-minty { color: #56d4dd; white-space: nowrap; flex-shrink: 0; }
+    .spice-end-spicy { color: #ff7b72; white-space: nowrap; flex-shrink: 0; }
+    .spice-track {
+      position: relative;
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #39c5cf 0%, #58a6ff 32%, #8b949e 50%, #ffa657 72%, #ff7b72 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: background 0.2s ease;
+    }
+    .spice-zero-tick {
+      position: absolute;
+      left: 33.33%;
+      top: -3px;
+      bottom: -3px;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.45);
+    }
+    #spice-dot {
+      position: absolute;
+      top: 50%;
+      left: 33.33%;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #0d1117;
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
+      transform: translate(-50%, -50%);
+      transition: left 0.12s ease-out, background 0.2s ease;
+    }
 
-    cmems_vars = sorted(set(VARS.values()))
-    log(f"  [fetch] {year:04d}-{month:02d}: opening {DATASET_ID} ({', '.join(cmems_vars)})")
+    /* --- Profile Source Pill, Axis Switches & Cache Loader --- */
+    #profile-source-bar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .axis-mode-group {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(13, 17, 23, 0.92);
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .axis-mode-label {
+      font-size: 0.68rem;
+      color: #6e7681;
+      padding: 2px 6px 2px 8px;
+      text-transform: uppercase;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+    .axis-mode-btn {
+      background: transparent;
+      border: none;
+      border-left: 1px solid #262c36;
+      color: #8b949e;
+      font-size: 0.70rem;
+      font-weight: 500;
+      padding: 3px 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .axis-mode-btn:hover { color: #c9d1d9; background: rgba(48, 54, 61, 0.4); }
+    .axis-mode-btn.active { background: #1f6feb; color: #ffffff; font-weight: 600; }
+    #lock-axes-btn {
+      border-left: none;
+      padding: 3px 9px;
+      border-radius: 8px;
+      border: 1px solid #30363d;
+      background: rgba(13, 17, 23, 0.92);
+      color: #8b949e;
+      font-size: 0.70rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    #lock-axes-btn:hover { color: #c9d1d9; border-color: #58a6ff; }
+    #lock-axes-btn.active { background: #1f6feb; border-color: #1f6feb; color: #ffffff; font-weight: 600; }
 
-    try:
-        ds = open_month_dataset(cmems_vars, start_iso, end_iso, user, pw)
-    except Exception as exc:
-        log(f"  [warn] {year:04d}-{month:02d} open_dataset failed: {exc}")
-        return "failed", 0
+    #profile-source-pill {
+      font-size: 0.71rem;
+      padding: 2px 9px;
+      border-radius: 10px;
+      background: rgba(13, 17, 23, 0.9);
+      border: 1px solid #30363d;
+      color: #8b949e;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #profile-source-pill.live { border-color: #238636; color: #56d364; }
+    #profile-source-pill.fallback { border-color: #6e7681; color: #9da7b3; }
+    #load-cache-btn {
+      font-size: 0.71rem;
+      padding: 3px 9px;
+      border-radius: 8px;
+      background: rgba(22, 27, 34, 0.92);
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    #load-cache-btn:hover { border-color: #58a6ff; color: #58a6ff; }
 
-    try:
-        lats_full = np.asarray(ds["latitude"].values, dtype=float)
-        lons_full = np.asarray(ds["longitude"].values, dtype=float)
-        deps_full = np.asarray(ds["depth"].values, dtype=float)
+    /* --- Bottom Control & Readout Deck --- */
+    #control-deck {
+      background: #12161f;
+      border-top: 1px solid #30363d;
+      padding: 8px 18px 10px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .deck-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 26px;
+    }
+    .legend-section {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+    .legend-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #6e7681;
+      margin-right: 2px;
+    }
+    .toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 14px;
+      border: 1px solid #30363d;
+      background: #161b22;
+      color: #c9d1d9;
+      font-size: 0.73rem;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+    .toggle-btn:hover { border-color: #58a6ff; }
+    .toggle-btn.inactive { opacity: 0.38; background: #0d1117; text-decoration: line-through; }
+    .swatch { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .swatch.line { width: 12px; height: 3px; border-radius: 2px; }
+    .swatch.dashed { width: 12px; height: 0; border-top: 2px dashed; border-radius: 0; }
 
-        lat_idx = np.arange(0, len(lats_full), LAT_STRIDE)
-        lon_idx = np.arange(0, len(lons_full), LON_STRIDE)
-        dep_idx = np.arange(0, len(deps_full), DEPTH_STRIDE)
+    /* --- Taller Hover Readout Box --- */
+    #readout-panel {
+      width: 100%;
+      height: 66px;
+      background: #0d1117;
+      border: 1px solid #262c36;
+      border-radius: 6px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.78rem;
+      overflow-y: auto;
+    }
+    #cursor-coords {
+      color: #8b949e;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      border-right: 1px solid #30363d;
+      padding-right: 12px;
+      flex-shrink: 0;
+      line-height: 1.4;
+    }
+    #cursor-coords strong { color: #c9d1d9; font-weight: 600; }
+    #hovered-items { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0; }
+    .phenom-pill {
+      padding: 3px 9px;
+      border-radius: 5px;
+      font-size: 0.74rem;
+      font-weight: 500;
+      line-height: 1.25;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .placeholder-text { color: #6e7681; font-style: italic; font-size: 0.75rem; }
+  </style>
+</head>
+<body>
 
-        lats = [round(float(lats_full[i]), 4) for i in lat_idx]
-        lons = [round(float(lons_full[i] % 360.0), 4) for i in lon_idx]
-        levels = [round(float(deps_full[i]), 2) for i in dep_idx]
+  <!-- RIDICULOUS ANALOG SPICE TACHOMETER TAKEOVER -->
+  <section id="ridiculous-spice-takeover" title="Double-click anywhere on this dial to return to normal header">
+    <div class="takeover-top-strip">
+      <span class="takeover-badge" id="takeover-geo-readout">0.00°N, 0.00°E | Alt: 300 km</span>
+      <span class="takeover-hint">TURBO SPICINESS TACHOMETER • Double-click gauge to return to normal</span>
+    </div>
+    <canvas id="ridiculous-gauge-canvas"></canvas>
+  </section>
 
-        cubes = {}
-        for out_key, cmems_var in iter_with_progress(
-            VARS.items(), desc=f"  {year:04d}-{month:02d} read", unit="var", leave=False
-        ):
-            arr = ds[cmems_var].isel(
-                time=0,
-                depth=dep_idx,
-                latitude=lat_idx,
-                longitude=lon_idx,
-            ).values
-            cubes[out_key] = np.asarray(arr, dtype=float)
+  <header>
+    <div class="header-top-row">
+      <h1>OpenSpace Ocean Profile Navigator</h1>
+      <div class="status-container">
+        <div class="header-control" title="OpenSpace WebSocket Port">
+          <label for="port-input">Port:</label>
+          <input type="number" id="port-input" value="4682" min="1" max="65535" />
+          <button id="reconnect-btn" class="mini-btn" type="button">Reconnect</button>
+        </div>
+        <div id="sync-badge">
+          <span class="pulse-dot"></span>
+          <span id="sync-text">Sync: Idle</span>
+        </div>
+        <div id="status-badge">Connecting...</div>
+      </div>
+    </div>
+    <div class="header-geo-row">
+      <div id="geo-badge" title="Camera Geolocation &amp; Ocean Depth (WGS84 Ellipsoid)">
+        0.00°N, 0.00°E | Alt: 300 km
+      </div>
+      <div style="display:flex; align-items:center; gap:10px; min-width:0; justify-content:flex-end;">
+        <div id="json-debug-badge" style="font-size:0.70rem; color:#79c0ff; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space:nowrap;" title="Filenames of the currently active GODAS &amp; BGC cache files">
+          godas: none | bgc: none
+        </div>
+        <div id="raw-debug-badge" style="font-size:0.70rem; color:#8b949e; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:45%;" title="Raw return value from OpenSpace navigation state">
+          raw: waiting...
+        </div>
+      </div>
+    </div>
+  </header>
 
-        if not cubes:
-            return "failed", 0
+  <div id="profile-container">
+    <div id="profile-top-bar">
+      <div id="spice-meter-card" class="inactive" title="Double-click for Ridiculous Spice Needle Mode! (TEOS-10 / Flament 2002 Spiciness π)">
+        <div class="spice-header-row">
+          <span class="spice-title">Spiciness (π):</span>
+          <span id="spice-readout">Above Sea Level</span>
+        </div>
+        <div class="spice-track-row">
+          <span class="spice-end-minty">Minty</span>
+          <div class="spice-track">
+            <div class="spice-zero-tick" title="π = 0 kg/m³"></div>
+            <div id="spice-dot"></div>
+          </div>
+          <span class="spice-end-spicy">Spicy</span>
+        </div>
+      </div>
 
-        cells = {}
-        first_cube = next(iter(cubes.values()))
-        valid_mask = np.isfinite(first_cube)
-        has_water = np.sum(valid_mask, axis=0) >= 2
-        water_ys, water_xs = np.where(has_water)
+      <div id="profile-controls-row">
+        <div class="controls-left-group">
+          <div class="axis-mode-group" title="Switch Ocean Depth Y-Axis Scaling">
+            <span class="axis-mode-label">Y-Axis:</span>
+            <button type="button" class="axis-mode-btn active" data-axis-mode="log">Log</button>
+            <button type="button" class="axis-mode-btn" data-axis-mode="linear">Linear</button>
+            <button type="button" class="axis-mode-btn" data-axis-mode="split" title="Top 50%: Linear 0–300 m | Bottom 50%: Linear 300–6500 m">Split 300m</button>
+          </div>
+          <button type="button" id="lock-axes-btn" title="Lock all X-axes to standard global ocean ranges for comparison (or double-click any individual top X-axis to toggle)">Lock Axes: Auto</button>
+        </div>
+        <div id="profile-source-bar">
+          <div id="profile-source-pill" class="fallback">
+            <span id="profile-source-text">Fallback Climatology (0.0°, 0.0°)</span>
+          </div>
+          <button id="load-cache-btn" type="button" title="Select local GODAS or BGC JSON cache files">Load Cache JSON</button>
+          <input type="file" id="cache-file-input" accept=".json,application/json" multiple style="display:none;" />
+        </div>
+      </div>
+    </div>
 
-        for yi, xi in iter_with_progress(
-            zip(water_ys.tolist(), water_xs.tolist()),
-            desc=f"  {year:04d}-{month:02d} pack",
-            total=len(water_ys),
-            unit="cell",
-            leave=False,
-        ):
-            valid_zi = np.where(valid_mask[:, yi, xi])[0]
-            if len(valid_zi) < 2:
-                continue
+    <div id="profile-canvas-wrap">
+      <canvas id="profile-chart"></canvas>
+    </div>
+  </div>
 
-            col = {"z": [levels[int(zi)] for zi in valid_zi]}
-            for out_key, cube in cubes.items():
-                digits = ROUND_DIGITS.get(out_key, 2)
-                col[out_key] = [
-                    round(float(cube[int(zi), yi, xi]), digits)
-                    if math.isfinite(float(cube[int(zi), yi, xi]))
-                    else None
-                    for zi in valid_zi
-                ]
-            cells[f"{yi}_{xi}"] = col
+  <div id="control-deck">
+    <div class="deck-top-row">
+      <div class="legend-section" id="profile-toggles">
+        <span class="legend-label">Physics:</span>
+        <button class="toggle-btn" data-var="temp">
+          <span class="swatch line" style="background: #ff7b72;"></span>
+          Temp (°C)
+        </button>
+        <button class="toggle-btn" data-var="salt">
+          <span class="swatch line" style="background: #58a6ff;"></span>
+          Salinity (PSU)
+        </button>
+        <button class="toggle-btn inactive" data-var="ucur">
+          <span class="swatch line" style="background: #d2a8ff;"></span>
+          Zonal u (m/s)
+        </button>
+        <button class="toggle-btn inactive" data-var="vcur">
+          <span class="swatch line" style="background: #ffa657;"></span>
+          Meridional v (m/s)
+        </button>
+        <button class="toggle-btn inactive" data-var="dzdt">
+          <span class="swatch line" style="background: #7ee787;"></span>
+          Vert. Vel w (mm/s)
+        </button>
+      </div>
 
-        date_key = f"{year:04d}-{month:02d}-01"
-        payload = {
-            "meta": {
-                "source": f"Copernicus Marine {DATASET_ID}",
-                "time_mode": "monthly",
-                "year": year,
-                "month": month,
-                "lats": lats,
-                "lons": lons,
-                "levels": levels,
-                "lat_stride": LAT_STRIDE,
-                "lon_stride": LON_STRIDE,
-                "depth_stride": DEPTH_STRIDE,
-                "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            },
-            "snapshots": {date_key: cells},
+      <div class="legend-section" id="horizon-toggles">
+        <span class="legend-label">Horizons:</span>
+        <button class="toggle-btn" data-horizon="mld">
+          <span class="swatch dashed" style="border-color: #7ee787;"></span>
+          MLD
+        </button>
+        <button class="toggle-btn" data-horizon="thermocline">
+          <span class="swatch dashed" style="border-color: #ffa657;"></span>
+          Thermocline
+        </button>
+        <button class="toggle-btn" data-horizon="omz">
+          <span class="swatch dashed" style="border-color: #bc8cff;"></span>
+          OMZ
+        </button>
+        <button class="toggle-btn" data-horizon="lysocline">
+          <span class="swatch dashed" style="border-color: #79c0ff;"></span>
+          Lysocline
+        </button>
+        <button class="toggle-btn" data-horizon="ccd">
+          <span class="swatch dashed" style="border-color: #f778ba;"></span>
+          CCD
+        </button>
+      </div>
+    </div>
+
+    <div class="deck-top-row">
+      <div class="legend-section" id="bgc-toggles">
+        <span class="legend-label">Biogeochemistry:</span>
+        <button class="toggle-btn inactive" data-var="no3">
+          <span class="swatch line" style="background: #e3b341;"></span>
+          NO₃ (mmol/m³)
+        </button>
+        <button class="toggle-btn inactive" data-var="po4">
+          <span class="swatch line" style="background: #f778ba;"></span>
+          PO₄ (mmol/m³)
+        </button>
+        <button class="toggle-btn inactive" data-var="si">
+          <span class="swatch line" style="background: #39c5cf;"></span>
+          Si (mmol/m³)
+        </button>
+        <button class="toggle-btn inactive" data-var="o2">
+          <span class="swatch line" style="background: #a5d6ff;"></span>
+          O₂ (mmol/m³)
+        </button>
+        <button class="toggle-btn inactive" data-var="dic">
+          <span class="swatch line" style="background: #ff9f43;"></span>
+          DIC / TCO₂ (mmol/m³)
+        </button>
+        <button class="toggle-btn inactive" data-var="ta">
+          <span class="swatch line" style="background: #7bed9f;"></span>
+          TA (mmol/m³)
+        </button>
+        <button class="toggle-btn inactive" data-var="ph">
+          <span class="swatch line" style="background: #e056fd;"></span>
+          pH
+        </button>
+      </div>
+    </div>
+
+    <div id="readout-panel">
+      <div id="cursor-coords">Hover depth profile to inspect</div>
+      <div id="hovered-items">
+        <span class="placeholder-text">Move cursor across profile to read values &amp; spiciness • Click any depth to dive vertically • Double-click a top axis to lock/unlock scale</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ENGINE, OPENSPACE WGS84 ELLIPSOID GEODESY & SYNC STATE
+    // =========================================================================
+    let currentPort = 4682;
+    let openspaceApiInstance = null;
+    let openspace = null;
+    let nativeSocket = null;
+    let reconnectTimer = null;
+    let connectionGeneration = 0;
+    let isConnected = false;
+
+    let syncInterval = null;
+    let userClickTimer = null;
+    let isUserInteracting = false;
+
+    const WGS84_A = 6378137.0;
+    const WGS84_B = 6356752.314245;
+    const WGS84_E2 = 1.0 - (WGS84_B * WGS84_B) / (WGS84_A * WGS84_A);
+    let demExaggeration = 1.0;
+
+    let currentSimDateStr = null;
+
+    let cameraGeo = {
+      lat: 0.0,
+      lon: 0.0,
+      altitude: 300000,
+      depth: 0,
+      rawRadialOffset: 300000,
+      terrainAltitude: null,
+      seafloorDepth: null,
+      isUnderground: false,
+      anchor: "Earth",
+      rawNavState: null
+    };
+
+    function formatDistance(meters) {
+      if (meters >= 1e9) return (meters / 1e9).toFixed(1) + "M km";
+      if (meters >= 1e6) return (meters / 1e6).toFixed(meters >= 1e7 ? 0 : 1) + "k km";
+      if (meters >= 1e3) return (meters / 1e3).toFixed(meters >= 1e4 ? 0 : 1) + " km";
+      if (meters >= 1) return meters.toFixed(meters >= 10 ? 0 : 1) + " m";
+      if (meters >= 1e-2) return (meters * 100).toFixed(0) + " cm";
+      if (meters >= 1e-3) return (meters * 1e3).toFixed(0) + " mm";
+      return (meters * 1e6).toFixed(0) + " µm";
+    }
+
+    function extractVec3(obj) {
+      if (!obj) return null;
+      if (Array.isArray(obj) && obj.length >= 3) {
+        return [Number(obj[0]), Number(obj[1]), Number(obj[2])];
+      }
+      if (typeof obj === 'object') {
+        if ('1' in obj && '2' in obj && '3' in obj) return [Number(obj['1']), Number(obj['2']), Number(obj['3'])];
+        if ('0' in obj && '1' in obj && '2' in obj) return [Number(obj['0']), Number(obj['1']), Number(obj['2'])];
+        if ('x' in obj && 'y' in obj && 'z' in obj) return [Number(obj.x), Number(obj.y), Number(obj.z)];
+        if ('latitude' in obj && 'longitude' in obj) return [Number(obj.latitude), Number(obj.longitude), Number(obj.altitude ?? obj.height ?? 0)];
+      }
+      return null;
+    }
+
+    function normalizeAltitudeMeters(val) {
+      if (typeof val === 'number' && Number.isFinite(val)) return val;
+      if (typeof val === 'string') {
+        const s = val.trim().toLowerCase();
+        const num = parseFloat(s.replace(/,/g, ''));
+        if (!Number.isFinite(num)) return NaN;
+        if (s.includes('km') || s.includes('kilometer')) return num * 1000.0;
+        if (s.includes('cm') || s.includes('centimeter')) return num * 0.01;
+        if (s.includes('mm') || s.includes('millimeter')) return num * 0.001;
+        return num;
+      }
+      return NaN;
+    }
+
+    function geodeticToCartesian(latDeg, lonDeg, heightMeters) {
+      const latRad = (latDeg * Math.PI) / 180.0;
+      const lonRad = (lonDeg * Math.PI) / 180.0;
+      const sinLat = Math.sin(latRad);
+      const cosLat = Math.cos(latRad);
+      const N = WGS84_A / Math.sqrt(1.0 - WGS84_E2 * sinLat * sinLat);
+      return [
+        (N + heightMeters) * cosLat * Math.cos(lonRad),
+        (N + heightMeters) * cosLat * Math.sin(lonRad),
+        (N * (1.0 - WGS84_E2) + heightMeters) * sinLat
+      ];
+    }
+
+    function cartesianToGeodetic(x, y, z) {
+      const p = Math.sqrt(x * x + y * y);
+      if (p === 0 && z === 0) return null;
+      const lonRad = Math.atan2(y, x);
+      const ep2 = (WGS84_A * WGS84_A - WGS84_B * WGS84_B) / (WGS84_B * WGS84_B);
+      const theta = Math.atan2(z * WGS84_A, p * WGS84_B);
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
+      const latRad = Math.atan2(
+        z + ep2 * WGS84_B * sinT * sinT * sinT,
+        p - WGS84_E2 * WGS84_A * cosT * cosT * cosT
+      );
+      const sinLat = Math.sin(latRad);
+      const cosLat = Math.cos(latRad);
+      const N = WGS84_A / Math.sqrt(1.0 - WGS84_E2 * sinLat * sinLat);
+      const alt = Math.abs(cosLat) > 1e-10
+        ? p / cosLat - N
+        : Math.abs(z) / Math.abs(sinLat) - N * (1.0 - WGS84_E2);
+      return {
+        lat: (latRad * 180.0) / Math.PI,
+        lon: (lonRad * 180.0) / Math.PI,
+        altitude: alt
+      };
+    }
+
+    function parseNavigationStateToGeo(state) {
+      if (!state || !state.Position) return null;
+      const vec = extractVec3(state.Position);
+      if (!vec || !vec.every(Number.isFinite)) return null;
+
+      const [p1, p2, p3] = vec;
+      if (Math.abs(p1) <= 90.0 && Math.abs(p2) <= 180.0 && Math.abs(p3) < 100000000.0) {
+        return {
+          lat: p1, lon: p2, altitude: p3, rawRadialOffset: p3,
+          depth: p3 < 0 ? Math.abs(p3) : 0, anchor: state.Anchor || "Earth", isCartesian: false
+        };
+      }
+      const geo = cartesianToGeodetic(p1, p2, p3);
+      if (!geo) return null;
+      return {
+        lat: geo.lat, lon: geo.lon, altitude: geo.altitude, rawRadialOffset: geo.altitude,
+        depth: geo.altitude < 0 ? Math.abs(geo.altitude) : 0, anchor: state.Anchor || "Earth", isCartesian: true
+      };
+    }
+
+    function computePhysicalWaterColumnState(rawRadialOffset) {
+      let seafloorDepth = null;
+      if (currentProfile && Array.isArray(currentProfile.depths) && currentProfile.depths.length > 0) {
+        seafloorDepth = currentProfile.depths[currentProfile.depths.length - 1];
+      }
+      if (rawRadialOffset >= 0) {
+        return { altitude: rawRadialOffset, depth: 0, seafloorDepth, isUnderground: false };
+      }
+      const physicalDepth = Math.abs(rawRadialOffset) / demExaggeration;
+      const isUnderground = typeof seafloorDepth === 'number' && seafloorDepth > 0 && physicalDepth > seafloorDepth;
+      return { altitude: -physicalDepth, depth: physicalDepth, seafloorDepth, isUnderground };
+    }
+
+    function getConfiguredPort() {
+      const input = document.getElementById('port-input');
+      const parsed = parseInt(input.value, 10);
+      if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) return parsed;
+      input.value = currentPort;
+      return currentPort;
+    }
+
+    function updateGeoBadge() {
+      const badge = document.getElementById('geo-badge');
+      const takeoverGeo = document.getElementById('takeover-geo-readout');
+      const latDir = cameraGeo.lat >= 0 ? 'N' : 'S';
+      const lonDir = cameraGeo.lon >= 0 ? 'E' : 'W';
+      const latStr = `${Math.abs(cameraGeo.lat).toFixed(2)}°${latDir}`;
+      const lonStr = `${Math.abs(cameraGeo.lon).toFixed(2)}°${lonDir}`;
+      const isUnder = cameraGeo.altitude < 0;
+
+      let depthStr;
+      if (isUnder) {
+        const dFmt = cameraGeo.depth < 10 ? cameraGeo.depth.toFixed(1) : Math.round(cameraGeo.depth).toLocaleString();
+        if (cameraGeo.isUnderground) {
+          depthStr = `Below Seafloor (${dFmt} m)`;
+        } else if (typeof cameraGeo.seafloorDepth === 'number' && cameraGeo.seafloorDepth > 0) {
+          depthStr = `Depth: ${dFmt} / ${Math.round(cameraGeo.seafloorDepth).toLocaleString()} m`;
+        } else {
+          depthStr = `Depth: ${dFmt} m`;
+        }
+      } else {
+        depthStr = `Alt: ${formatDistance(cameraGeo.altitude)}`;
+      }
+
+      const combined = `${latStr}, ${lonStr} | ${depthStr}`;
+      badge.textContent = combined;
+      badge.classList.toggle('underwater', isUnder);
+      if (takeoverGeo) takeoverGeo.textContent = combined;
+    }
+
+    function updateStatus(connected, message) {
+      isConnected = connected;
+      const badge = document.getElementById('status-badge');
+      badge.textContent = message;
+      if (connected) {
+        badge.classList.add('connected');
+        startReverseSync();
+      } else {
+        badge.classList.remove('connected');
+        stopReverseSync();
+      }
+    }
+
+    function setSyncStatus(active, text) {
+      const syncBadge = document.getElementById('sync-badge');
+      document.getElementById('sync-text').textContent = text;
+      syncBadge.classList.toggle('active', active);
+    }
+
+    let isSyncInFlight = false;
+
+    function startReverseSync() {
+      stopReverseSync();
+      setSyncStatus(true, "Sync: Live");
+
+      const pollLoop = async () => {
+        if (!isConnected) return;
+
+        if (!isUserInteracting && openspace && !isSyncInFlight) {
+          isSyncInFlight = true;
+          try {
+            let parsedGeo = null;
+            let rawNavState = null;
+            let terrainAltitude = null;
+
+            let simDateChanged = false;
+            if (openspace.time && openspace.time.currentTime) {
+              try {
+                const rawTime = await openspace.time.currentTime();
+                let nextDate = null;
+                const numTime = Number(rawTime);
+                if (Number.isFinite(numTime)) {
+                  const J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
+                  const d = new Date(J2000_MS + numTime * 1000);
+                  if (!Number.isNaN(d.getTime())) nextDate = d.toISOString().slice(0, 10);
+                } else {
+                  const tStr = String(rawTime);
+                  const mNum = tStr.match(/(\d{4})[-/](\d{2})[-/](\d{2})/);
+                  if (mNum) nextDate = `${mNum[1]}-${mNum[2]}-${mNum[3]}`;
+                  else {
+                    const parsed = new Date(tStr);
+                    if (!Number.isNaN(parsed.getTime())) nextDate = parsed.toISOString().slice(0, 10);
+                  }
+                }
+                if (nextDate && nextDate !== currentSimDateStr) {
+                  currentSimDateStr = nextDate;
+                  simDateChanged = true;
+                  ensureCacheLoadedForSimDate(nextDate);
+                  ensureBgcCacheLoadedForSimDate(nextDate);
+                }
+              } catch (e) {
+                console.warn("currentTime() failed:", e);
+              }
+            }
+
+            if (openspace.navigation && openspace.navigation.getNavigationState) {
+              rawNavState = await openspace.navigation.getNavigationState();
+              parsedGeo = parseNavigationStateToGeo(rawNavState);
+            }
+
+            if (!parsedGeo && openspace.globebrowsing && openspace.globebrowsing.geoPositionForCamera) {
+              const rawGeo = await openspace.globebrowsing.geoPositionForCamera();
+              const rawLat = Array.isArray(rawGeo) ? rawGeo[0] : (rawGeo?.['1'] ?? rawGeo?.['0'] ?? rawGeo?.x ?? rawGeo?.latitude);
+              const rawLon = Array.isArray(rawGeo) ? rawGeo[1] : (rawGeo?.['2'] ?? rawGeo?.['1'] ?? rawGeo?.y ?? rawGeo?.longitude);
+              const rawAlt = Array.isArray(rawGeo) ? rawGeo[2] : (rawGeo?.['3'] ?? rawGeo?.['2'] ?? rawGeo?.z ?? rawGeo?.altitude ?? rawGeo?.height);
+
+              const lat = Number(rawLat);
+              const lon = Number(rawLon);
+              const altMeters = normalizeAltitudeMeters(rawAlt);
+              if (Number.isFinite(lat) && Number.isFinite(lon) && Number.isFinite(altMeters)) {
+                terrainAltitude = altMeters;
+                parsedGeo = {
+                  lat, lon, altitude: altMeters, rawRadialOffset: altMeters,
+                  depth: altMeters < 0 ? Math.abs(altMeters) : 0, anchor: "Earth", isCartesian: false
+                };
+              }
+            }
+
+            const debugBadge = document.getElementById('raw-debug-badge');
+            if (debugBadge && parsedGeo) {
+              const datePart = currentSimDateStr ? ` | sim: ${currentSimDateStr}` : '';
+              debugBadge.textContent = `WGS84 alt: ${parsedGeo.altitude.toFixed(1)} m (${parsedGeo.isCartesian ? 'NavState' : 'GeoPos'})${datePart}`;
+            }
+
+            if (parsedGeo) {
+              const prevCellKey = getLookupCellKey(cameraGeo.lat, cameraGeo.lon);
+              const newCellKey = getLookupCellKey(parsedGeo.lat, parsedGeo.lon);
+              const prevBgcKey = getBgcLookupCellKey(cameraGeo.lat, cameraGeo.lon);
+              const newBgcKey = getBgcLookupCellKey(parsedGeo.lat, parsedGeo.lon);
+              if (newCellKey !== prevCellKey || newBgcKey !== prevBgcKey || simDateChanged) {
+                updateOceanProfileForLocation(parsedGeo.lat, parsedGeo.lon, false);
+              }
+
+              const waterCol = computePhysicalWaterColumnState(parsedGeo.rawRadialOffset);
+              const depthChanged = Math.abs(waterCol.altitude - cameraGeo.altitude) > 0.25 ||
+                                   Math.abs((waterCol.seafloorDepth ?? 0) - (cameraGeo.seafloorDepth ?? 0)) > 1.0 ||
+                                   waterCol.isUnderground !== cameraGeo.isUnderground;
+
+              cameraGeo = {
+                ...parsedGeo,
+                terrainAltitude,
+                altitude: waterCol.altitude,
+                depth: waterCol.depth,
+                seafloorDepth: waterCol.seafloorDepth,
+                isUnderground: waterCol.isUnderground,
+                rawNavState
+              };
+              updateGeoBadge();
+              updateSpiceMeterUI();
+
+              if (depthChanged || newCellKey !== prevCellKey || newBgcKey !== prevBgcKey || simDateChanged) {
+                drawProfileChart();
+              }
+            }
+          } catch (e) {
+          } finally {
+            isSyncInFlight = false;
+          }
         }
 
-        with open(out_path, "w", encoding="utf-8") as out:
-            json.dump(payload, out, separators=(",", ":"))
+        if (isConnected) syncInterval = setTimeout(pollLoop, 400);
+      };
 
-        return "built", os.path.getsize(out_path)
-    finally:
-        ds.close()
+      syncInterval = setTimeout(pollLoop, 400);
+    }
 
+    function stopReverseSync() {
+      if (syncInterval) { clearTimeout(syncInterval); syncInterval = null; }
+      isSyncInFlight = false;
+      setSyncStatus(false, "Sync: Offline");
+    }
 
-def main():
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    user, pw = check_credentials()
-    verify_variables(user, pw)
+    function teardownConnections() {
+      connectionGeneration++;
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      stopReverseSync();
+      openspace = null;
+      if (openspaceApiInstance && typeof openspaceApiInstance.disconnect === 'function') {
+        try { openspaceApiInstance.disconnect(); } catch (e) {}
+      }
+      openspaceApiInstance = null;
+      if (nativeSocket) {
+        try { nativeSocket.onopen = null; nativeSocket.onclose = null; nativeSocket.onerror = null; nativeSocket.close(); } catch (e) {}
+        nativeSocket = null;
+      }
+    }
 
-    years = list(range(START_YEAR, END_YEAR + 1))
-    log(f"Building Copernicus BGC per-month cache ({START_YEAR}–{END_YEAR}) in ./{CACHE_DIR}/")
-    log(f"Strides: lat={LAT_STRIDE}, lon={LON_STRIDE}, depth={DEPTH_STRIDE}")
+    function initOpenSpaceConnection(portOverride) {
+      teardownConnections();
+      const gen = connectionGeneration;
+      currentPort = portOverride || getConfiguredPort();
+      try { localStorage.setItem('openspace_ocean_profile_port', String(currentPort)); } catch (e) {}
+      updateStatus(false, `Connecting (Port ${currentPort})...`);
 
-    built_total = 0
-    skipped_total = 0
-    failed_total = 0
+      if (typeof window.openspaceApi === 'function') {
+        try {
+          const api = window.openspaceApi('localhost', currentPort);
+          openspaceApiInstance = api;
+          api.onConnect(async () => {
+            if (gen !== connectionGeneration) return;
+            try {
+              openspace = await api.library();
+              if (gen !== connectionGeneration) return;
+              updateStatus(true, `Connected (Port ${currentPort} - API)`);
+            } catch (err) {
+              if (gen !== connectionGeneration) return;
+              initNativeWebSocket(currentPort, gen);
+            }
+          });
+          api.onDisconnect(() => {
+            if (gen !== connectionGeneration) return;
+            updateStatus(false, `Disconnected (Port ${currentPort})`);
+          });
+          api.connect();
+          return;
+        } catch (e) {}
+      }
+      initNativeWebSocket(currentPort, gen);
+    }
 
-    for year in iter_with_progress(years, desc="Years", unit="yr"):
-        t0 = time.time()
-        yr_built = 0
-        yr_skipped = 0
-        yr_failed = 0
+    function initNativeWebSocket(port, gen) {
+      if (gen !== connectionGeneration) return;
+      try {
+        nativeSocket = new WebSocket(`ws://localhost:${port}/`);
+        nativeSocket.onopen = () => { if (gen === connectionGeneration) updateStatus(true, `Connected (Port ${port} - Native WS)`); };
+        nativeSocket.onclose = () => {
+          if (gen !== connectionGeneration) return;
+          updateStatus(false, `Disconnected (Port ${port}, retrying...)`);
+          reconnectTimer = setTimeout(() => initNativeWebSocket(port, gen), 3000);
+        };
+        nativeSocket.onerror = () => { if (gen === connectionGeneration) updateStatus(false, `Connection Error (Port ${port})`); };
+      } catch (err) { console.error("Failed WebSocket connection:", err); }
+    }
 
-        for month in iter_with_progress(range(1, 13), desc=f"  {year} months", unit="mo", leave=False):
-            status, size_bytes = build_month(year, month, user, pw)
-            if status == "built":
-                yr_built += 1
-                log(f"  [saved] bgc_{year:04d}_{month:02d}.json ({size_bytes / (1024.0 * 1024.0):.1f} MB)")
-            elif status == "skipped":
-                yr_skipped += 1
-            else:
-                yr_failed += 1
+    async function diveToOceanDepth(targetDepthMeters) {
+      const clampedTarget = Math.max(0.5, targetDepthMeters);
+      const radialOffsetMeters = -clampedTarget * demExaggeration;
 
-        built_total += yr_built
-        skipped_total += yr_skipped
-        failed_total += yr_failed
-        log(
-            f"[done] {year}: built {yr_built}, skipped {yr_skipped}, failed {yr_failed} "
-            f"in {time.time() - t0:.1f}s"
-        )
-        update_manifest()
+      cameraGeo.altitude = -clampedTarget;
+      cameraGeo.depth = clampedTarget;
+      cameraGeo.rawRadialOffset = radialOffsetMeters;
+      cameraGeo.isUnderground = typeof cameraGeo.seafloorDepth === 'number' &&
+                                cameraGeo.seafloorDepth > 0 &&
+                                clampedTarget > cameraGeo.seafloorDepth;
+      updateGeoBadge();
+      updateSpiceMeterUI();
+      drawProfileChart();
 
-    update_manifest()
-    log(f"\nFinished! Built: {built_total} | Skipped: {skipped_total} | Failed: {failed_total}")
-    log(f"Manifest updated at ./{CACHE_DIR}/manifest.json")
+      if (!isConnected) return;
 
+      isUserInteracting = true;
+      setSyncStatus(true, "Sync: Diving to Depth");
+      if (userClickTimer) clearTimeout(userClickTimer);
+      userClickTimer = setTimeout(() => { isUserInteracting = false; setSyncStatus(true, "Sync: Live"); }, 1500);
 
-if __name__ == "__main__":
-    main()
+      const [cx, cy, cz] = geodeticToCartesian(cameraGeo.lat, cameraGeo.lon, radialOffsetMeters);
+
+      if (openspace && openspace.navigation && openspace.navigation.getNavigationState && openspace.navigation.setNavigationState) {
+        try {
+          const currentState = await openspace.navigation.getNavigationState();
+          const updatedState = { Anchor: (currentState && currentState.Anchor) || "Earth", Position: [cx, cy, cz] };
+          if (currentState && currentState.Aim) updatedState.Aim = currentState.Aim;
+          if (currentState && currentState.ReferenceFrame) updatedState.ReferenceFrame = currentState.ReferenceFrame;
+          if (currentState && typeof currentState.Pitch === 'number') updatedState.Pitch = currentState.Pitch;
+          if (currentState && typeof currentState.Yaw === 'number') updatedState.Yaw = currentState.Yaw;
+          if (currentState && typeof currentState.Roll === 'number') updatedState.Roll = currentState.Roll;
+          if (currentState && currentState.Up) updatedState.Up = currentState.Up;
+          await openspace.navigation.setNavigationState(updatedState);
+          return;
+        } catch (err) { console.warn("setNavigationState failed, falling back to Lua:", err); }
+      }
+
+      const luaScript = `
+        local st = openspace.navigation.getNavigationState()
+        if st then
+          st.Position = { ${cx}, ${cy}, ${cz} }
+          openspace.navigation.setNavigationState(st)
+        end
+      `;
+      if (openspace && typeof openspace.executeLuaScript === 'function') {
+        try { await openspace.executeLuaScript(luaScript); return; } catch (e) {}
+      }
+      if (nativeSocket && nativeSocket.readyState === WebSocket.OPEN) {
+        nativeSocket.send(JSON.stringify({ topic: 0, type: "luascript", payload: { script: luaScript } }));
+      }
+    }
+
+    // =========================================================================
+    // 2. VERTICAL OCEAN PROFILE, BGC, HORIZONS, ZONES, SPICINESS & NEEDLE
+    // =========================================================================
+    let depthAxisMode = 'log';
+    const LOG_MIN_DEPTH = 1.0;
+    const LOG_MAX_DEPTH = 10000.0;
+    const LINEAR_MIN_DEPTH = 0.0;
+    const LINEAR_MAX_DEPTH = 6500.0;
+    const SPLIT_KNEE_DEPTH = 300.0;
+    const SPLIT_GAP_PX = 10;
+    const CACHE_FILENAME = "godas_profile_cache.json";
+    const CACHE_DIR = "./godas_cache";
+    const BGC_CACHE_DIR = "./bgc_cache";
+
+    const profileVars = {
+      temp: { label: "Temp",         unit: "°C",       color: "#ff7b72", enabled: true,  defaultRange: [-1, 30],      lockedRange: [-2, 32],      locked: false },
+      salt: { label: "Salinity",     unit: "PSU",      color: "#58a6ff", enabled: true,  defaultRange: [33.5, 36.8],  lockedRange: [30, 38],      locked: false },
+      ucur: { label: "Zonal u",      unit: "m/s",      color: "#d2a8ff", enabled: false, defaultRange: [-0.4, 0.4],   lockedRange: [-1.5, 1.5],   locked: false },
+      vcur: { label: "Meridional v", unit: "m/s",      color: "#ffa657", enabled: false, defaultRange: [-0.3, 0.3],   lockedRange: [-1.0, 1.0],   locked: false },
+      dzdt: { label: "Vert. Vel w",  unit: "mm/s",     color: "#7ee787", enabled: false, defaultRange: [-0.05, 0.05], lockedRange: [-0.1, 0.1],   locked: false },
+      no3:  { label: "NO₃",          unit: "mmol/m³",  color: "#e3b341", enabled: false, defaultRange: [0, 40],       lockedRange: [0, 45],       locked: false },
+      po4:  { label: "PO₄",          unit: "mmol/m³",  color: "#f778ba", enabled: false, defaultRange: [0, 3.0],      lockedRange: [0, 3.5],      locked: false },
+      si:   { label: "Si",           unit: "mmol/m³",  color: "#39c5cf", enabled: false, defaultRange: [0, 150],      lockedRange: [0, 180],      locked: false },
+      o2:   { label: "O₂",           unit: "mmol/m³",  color: "#a5d6ff", enabled: false, defaultRange: [0, 320],      lockedRange: [0, 360],      locked: false },
+      dic:  { label: "DIC / TCO₂",   unit: "mmol/m³",  color: "#ff9f43", enabled: false, defaultRange: [1950, 2400],  lockedRange: [1900, 2450],  locked: false },
+      ta:   { label: "TA",           unit: "mmol/m³",  color: "#7bed9f", enabled: false, defaultRange: [2200, 2480],  lockedRange: [2150, 2500],  locked: false },
+      ph:   { label: "pH",           unit: "pH",       color: "#e056fd", enabled: false, defaultRange: [7.4, 8.2],    lockedRange: [7.3, 8.3],    locked: false }
+    };
+
+    const horizonMeta = {
+      mld:         { label: "MLD",         color: "#7ee787", enabled: true, dash: [5, 3] },
+      thermocline: { label: "Thermocline", color: "#ffa657", enabled: true, dash: [7, 3] },
+      omz:         { label: "OMZ Core",    color: "#bc8cff", enabled: true, dash: [4, 4] },
+      lysocline:   { label: "Lysocline",   color: "#79c0ff", enabled: true, dash: [6, 4] },
+      ccd:         { label: "CCD",         color: "#f778ba", enabled: true, dash: [8, 3, 2, 3] }
+    };
+
+    const OCEAN_ZONES = [
+      { id: 'epi',   name: 'Epipelagic',    sub: 'Sunlight', min: 0,    max: 200,   color: '56, 189, 248' },
+      { id: 'meso',  name: 'Mesopelagic',   sub: 'Twilight', min: 200,  max: 1000,  color: '59, 130, 246' },
+      { id: 'bathy', name: 'Bathypelagic',  sub: 'Midnight', min: 1000, max: 4000,  color: '99, 102, 241' },
+      { id: 'abyss', name: 'Abyssopelagic', sub: 'Abyssal',  min: 4000, max: 6000,  color: '139, 92, 246' },
+      { id: 'hadal', name: 'Hadalpelagic',  sub: 'Hadal',    min: 6000, max: 10000, color: '168, 85, 247' }
+    ];
+
+    let godasCache = null;
+    let activeJsonFilename = 'none';
+    let cacheManifest = null;
+    const loadedYearCaches = new Map();
+    const loadedMonthCaches = new Map();
+    const loadedPentadCaches = new Map();
+    const inFlightFetches = new Set();
+
+    let bgcCache = null;
+    let activeBgcFilename = 'none';
+    let bgcManifest = null;
+    const loadedBgcMonthCaches = new Map();
+    const inFlightBgcFetches = new Set();
+
+    function updateJsonDebugBadge(godasName, bgcName) {
+      if (godasName !== undefined) activeJsonFilename = godasName || 'none';
+      if (bgcName !== undefined) activeBgcFilename = bgcName || 'none';
+      const el = document.getElementById('json-debug-badge');
+      if (el) el.textContent = `godas: ${activeJsonFilename} | bgc: ${activeBgcFilename}`;
+    }
+
+    let currentProfile = null;
+    let hoverCursor = null;
+
+    let isRidiculousNeedleMode = false;
+    let currentSpiceValue = null;
+    let needleNormPos = 0.3333;
+    let needleVelocity = 0.0;
+    let gaugeAnimFrame = null;
+
+    function approxSigmaTheta(t, s) {
+      const rho0 = 999.842594 + 6.793952e-2*t - 9.095290e-3*t*t + 1.001685e-4*t**3 - 1.120083e-6*t**4 + 6.536332e-9*t**5;
+      const A = 8.24493e-1 - 4.0899e-3*t + 7.6438e-5*t*t - 8.2467e-7*t**3 + 5.3875e-9*t**4;
+      const B = -5.72466e-3 + 1.0227e-4*t - 1.6546e-6*t*t;
+      return (rho0 + A*s + B*Math.pow(s, 1.5) + 4.8314e-4*s*s) - 1000.0;
+    }
+
+    // Approximate calcite saturation state (Omega_calcite) from T, S, DIC, TA, depth
+    // using Mucci (1983) Ksp and pressure-effect scaling for Lysocline/CCD detection.
+    function approxOmegaCalcite(tC, sPsu, dicMm3, taMm3, depthM) {
+      if (![tC, sPsu, dicMm3, taMm3, depthM].every(v => typeof v === 'number' && Number.isFinite(v))) return null;
+      if (dicMm3 <= 0 || taMm3 <= 0) return null;
+      const rho = 1.025; // kg/L approx seawater density
+      const dic = dicMm3 / (rho * 1e3); // mol/kg approx
+      const ta = taMm3 / (rho * 1e3);
+      // Carbonate ion approximation: [CO3^2-] ~ (TA - DIC) (valid in open ocean pH 7.4–8.3)
+      const co3 = Math.max(1e-6, ta - dic);
+      const ca = 0.01028 * (sPsu / 35.0); // mol/kg Ca2+
+      const T = tC + 273.15;
+      const log10Ksp0 = -171.9065 - 0.077993 * T + 2839.319 / T + 71.595 * Math.log10(T)
+        + (-0.77712 + 0.0028426 * T + 178.34 / T) * Math.sqrt(sPsu)
+        - 0.07711 * sPsu + 0.0041249 * Math.pow(sPsu, 1.5);
+      const Ksp0 = Math.pow(10, log10Ksp0);
+      // Pressure correction (Millero 1995 approx for calcite)
+      const P = depthM * 0.1; // dbar -> bar
+      const dV = -48.76 + 0.5304 * tC;
+      const dK = (-11.76 + 0.3692 * tC) * 1e-3;
+      const R = 83.14472;
+      const lnCorr = (-dV * P + 0.5 * dK * P * P) / (R * T);
+      const Ksp = Ksp0 * Math.exp(lnCorr);
+      return (ca * co3) / Ksp;
+    }
+
+    function computeFallbackHorizons(lat, lon, depths, temp, salt) {
+      let mld = null;
+      const pairs = [];
+      for (let i = 0; i < depths.length; i++) {
+        if (typeof temp[i] === 'number' && typeof salt[i] === 'number') {
+          pairs.push([depths[i], approxSigmaTheta(temp[i], salt[i])]);
+        }
+      }
+      if (pairs.length >= 2) {
+        let ref = pairs[0];
+        for (const p of pairs) if (Math.abs(p[0] - 10) < Math.abs(ref[0] - 10)) ref = p;
+        const thresh = ref[1] + 0.03;
+        for (let i = 1; i < pairs.length; i++) {
+          if (pairs[i][0] <= ref[0]) continue;
+          if (pairs[i][1] >= thresh) {
+            const dSig = pairs[i][1] - pairs[i-1][1];
+            mld = (Math.abs(dSig) > 1e-6 && pairs[i-1][1] < thresh)
+              ? pairs[i-1][0] + ((thresh - pairs[i-1][1]) / dSig) * (pairs[i][0] - pairs[i-1][0])
+              : pairs[i][0];
+            break;
+          }
+        }
+      }
+
+      let thermocline = null, bestGrad = -1;
+      for (let i = 0; i < depths.length - 1; i++) {
+        if (depths[i] > 1500 || typeof temp[i] !== 'number' || typeof temp[i+1] !== 'number') continue;
+        const dz = depths[i+1] - depths[i];
+        if (dz <= 0) continue;
+        const grad = Math.abs((temp[i+1] - temp[i]) / dz);
+        if (grad > bestGrad) { bestGrad = grad; thermocline = 0.5 * (depths[i] + depths[i+1]); }
+      }
+
+      const wrappedLon = ((lon % 360) + 360) % 360;
+      const lon180 = wrappedLon > 180 ? wrappedLon - 360 : wrappedLon;
+      const absLat = Math.abs(lat);
+      let ccd, lyso, omz;
+      if (lat <= -50) {
+        ccd = 3800 - 600 * Math.max(0, (absLat - 50) / 25);
+        lyso = ccd - 700; omz = 800;
+      } else if (lat >= 65) {
+        ccd = 3000; lyso = 2300; omz = 350;
+      } else if (lon180 >= 20 && lon180 <= 147 && lat <= 30) {
+        ccd = 4600 - 500 * Math.max(0, (absLat - 25) / 30);
+        lyso = ccd - 800; omz = 350 + 500 * Math.exp(-Math.pow((absLat - 10) / 20, 2));
+      } else if ((lon180 >= -100 && lon180 <= 20 && lat >= -50) || (lon180 <= -70 && lat >= 10)) {
+        ccd = 5000 - 400 * Math.exp(-Math.pow((absLat - 10) / 18, 2)) - 500 * Math.max(0, (absLat - 45) / 30);
+        lyso = ccd - 950; omz = 400 + 350 * Math.exp(-Math.pow(absLat / 25, 2));
+      } else {
+        ccd = 4300 + 500 * Math.exp(-Math.pow(lat / 10, 2)) - 700 * Math.max(0, (lat - 15) / 45);
+        lyso = ccd - 800; omz = 350 + 550 * Math.exp(-Math.pow((absLat - 12) / 22, 2));
+      }
+      return {
+        mld: mld !== null ? Math.round(mld) : null,
+        thermocline: thermocline !== null ? Math.round(thermocline) : null,
+        omz: Math.round(Math.max(150, omz)),
+        lysocline: Math.round(Math.max(1000, lyso)),
+        ccd: Math.round(Math.max(1500, ccd))
+      };
+    }
+
+    function applyBgcHorizonOverrides(horizons, bgcDepths, bgcData, godasDepths, godasData) {
+      if (!bgcDepths || bgcDepths.length < 2) return horizons;
+      const out = { ...horizons };
+
+      // 1. OMZ Core from real O2 minimum (100 m – 2000 m)
+      const o2Arr = bgcData.o2;
+      if (Array.isArray(o2Arr) && o2Arr.length > 0) {
+        let minO2 = Infinity, omzZ = null;
+        for (let i = 0; i < bgcDepths.length; i++) {
+          const z = bgcDepths[i], v = o2Arr[i];
+          if (z < 100 || z > 2000 || typeof v !== 'number' || !Number.isFinite(v)) continue;
+          if (v < minO2) { minO2 = v; omzZ = z; }
+        }
+        if (omzZ !== null) out.omz = Math.round(omzZ);
+      }
+
+      // 2. Lysocline (Omega_calcite ~ 1.0) & CCD (Omega_calcite ~ 0.75) from DIC, TA, T, S
+      const dicArr = bgcData.dic, taArr = bgcData.ta;
+      if (Array.isArray(dicArr) && Array.isArray(taArr) && godasDepths && godasData) {
+        const interpScalar = (zs, vs, targetZ) => {
+          if (!zs || !vs || zs.length === 0) return null;
+          if (targetZ <= zs[0]) return vs[0];
+          if (targetZ >= zs[zs.length - 1]) return vs[zs.length - 1];
+          for (let i = 0; i < zs.length - 1; i++) {
+            if (targetZ >= zs[i] && targetZ <= zs[i + 1]) {
+              const v0 = vs[i], v1 = vs[i + 1];
+              if (typeof v0 !== 'number' || typeof v1 !== 'number') return v0 ?? v1;
+              return v0 + ((targetZ - zs[i]) / (zs[i + 1] - zs[i])) * (v1 - v0);
+            }
+          }
+          return null;
+        };
+
+        let lysoZ = null, ccdZ = null;
+        let prevZ = null, prevOm = null;
+        for (let i = 0; i < bgcDepths.length; i++) {
+          const z = bgcDepths[i];
+          if (z < 200) continue;
+          const dic = dicArr[i], ta = taArr[i];
+          const tC = interpScalar(godasDepths, godasData.temp, z);
+          const sPsu = interpScalar(godasDepths, godasData.salt, z);
+          const om = approxOmegaCalcite(tC, sPsu, dic, ta, z);
+          if (om === null) continue;
+          if (prevOm !== null) {
+            if (lysoZ === null && prevOm >= 1.0 && om < 1.0) {
+              lysoZ = prevZ + ((1.0 - prevOm) / (om - prevOm)) * (z - prevZ);
+            }
+            if (ccdZ === null && prevOm >= 0.75 && om < 0.75) {
+              ccdZ = prevZ + ((0.75 - prevOm) / (om - prevOm)) * (z - prevZ);
+            }
+          }
+          prevZ = z; prevOm = om;
+        }
+        if (lysoZ !== null) out.lysocline = Math.round(lysoZ);
+        if (ccdZ !== null) out.ccd = Math.round(ccdZ);
+      }
+      return out;
+    }
+
+    function computeFlamentSpiciness(thetaC, salinityPsu) {
+      if (typeof thetaC !== 'number' || typeof salinityPsu !== 'number' ||
+          !Number.isFinite(thetaC) || !Number.isFinite(salinityPsu)) return null;
+      const B = [
+        [0,          7.7442e-1,  -5.85e-3,   -9.84e-4,   -2.06e-4],
+        [5.1655e-2,  2.034e-3,   -2.742e-4,  -8.5e-6,     1.36e-5],
+        [6.64783e-3, -2.4681e-4, -1.428e-5,   3.337e-5,   7.894e-6],
+        [-5.4023e-5, 7.326e-6,    7.0036e-6, -3.0412e-6, -1.0853e-6],
+        [3.949e-7,  -3.029e-8,   -3.8209e-7,  1.0012e-7,  4.7133e-8],
+        [-6.36e-10, -1.309e-10,   6.048e-9,  -1.1409e-9, -6.676e-10]
+      ];
+      const s = salinityPsu - 35.0;
+      let sp = 0.0, tPow = 1.0;
+      for (let i = 0; i < 6; i++) {
+        let sPow = 1.0;
+        for (let j = 0; j < 5; j++) { sp += B[i][j] * tPow * sPow; sPow *= s; }
+        tPow *= thetaC;
+      }
+      return sp;
+    }
+
+    function updateSpiceMeterUI() {
+      const card = document.getElementById('spice-meter-card');
+      const readoutEl = document.getElementById('spice-readout');
+      const dotEl = document.getElementById('spice-dot');
+
+      const activeDepth = cameraGeo.altitude < 0 ? cameraGeo.depth : (hoverCursor ? hoverCursor.depth : null);
+      if (activeDepth === null || !currentProfile) {
+        currentSpiceValue = null;
+        card.classList.remove('active'); card.classList.add('inactive');
+        readoutEl.textContent = 'Above Sea Level'; readoutEl.style.color = '';
+        dotEl.style.left = '33.33%';
+        return;
+      }
+
+      const interp = interpolateProfileAtDepth(activeDepth);
+      const spiceVal = computeFlamentSpiciness(interp.temp, interp.salt);
+      if (typeof spiceVal !== 'number' || !Number.isFinite(spiceVal)) {
+        currentSpiceValue = null;
+        card.classList.remove('active'); card.classList.add('inactive');
+        readoutEl.textContent = 'No T/S Data'; readoutEl.style.color = '';
+        dotEl.style.left = '33.33%';
+        return;
+      }
+
+      currentSpiceValue = spiceVal;
+      card.classList.toggle('active', cameraGeo.altitude < 0);
+      card.classList.toggle('inactive', cameraGeo.altitude >= 0);
+
+      const pct = Math.max(0, Math.min(100, ((spiceVal + 3.0) / 9.0) * 100));
+      dotEl.style.left = `${pct.toFixed(1)}%`;
+      const sign = spiceVal >= 0 ? '+' : '';
+      const descriptor = spiceVal >= 1.5 ? 'Spicy' : (spiceVal <= -0.5 ? 'Minty' : 'Neutral');
+      readoutEl.textContent = `${sign}${spiceVal.toFixed(2)} kg/m³ (${descriptor})`;
+      readoutEl.style.color = spiceVal >= 1.5 ? '#ff7b72' : (spiceVal <= -0.5 ? '#56d4dd' : '#c9d1d9');
+    }
+
+    // --- RIDICULOUS ANALOG TACHOMETER RENDERER ---
+    const gaugeCanvas = document.getElementById('ridiculous-gauge-canvas');
+    const gCtx = gaugeCanvas.getContext('2d');
+
+    function getRidiculousFlavorRating(spiceVal) {
+      if (spiceVal === null) return { title: "DRY DOCKED (ABOVE SEA LEVEL)", sub: "Dive underwater or hover plot to engage needle!", color: "#8b949e" };
+      if (spiceVal <= -1.8) return { title: "ARCTIC GLACIER BREATH", sub: "Maximum Minty • Polar Brine", color: "#56d4dd" };
+      if (spiceVal <= -0.5) return { title: "CRISP PEPPERMINT CURRENT", sub: "Chilly & Fresh • Subpolar Water", color: "#58a6ff" };
+      if (spiceVal < 1.2)   return { title: "CLASSIC OCEANIC MILD", sub: "Balanced Thermohaline", color: "#c9d1d9" };
+      if (spiceVal < 2.8)   return { title: "JALAPEÑO SUBTROPICAL", sub: "Warm & Salty Kick", color: "#ffa657" };
+      if (spiceVal < 4.2)   return { title: "HABANERO THERMOCLINE", sub: "Dangerously Spicy Gyre", color: "#ff7b72" };
+      return { title: "CAROLINA REAPER BRINE OVERLOAD!", sub: "REDLINE SPICINESS EXTREME", color: "#ff4444" };
+    }
+
+    function drawRidiculousSpiceGauge() {
+      if (!isRidiculousNeedleMode) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = gaugeCanvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const targetW = Math.round(rect.width * dpr), targetH = Math.round(rect.height * dpr);
+        if (gaugeCanvas.width !== targetW || gaugeCanvas.height !== targetH) {
+          gaugeCanvas.width = targetW; gaugeCanvas.height = targetH;
+        }
+      }
+      const cssW = gaugeCanvas.width / dpr, cssH = gaugeCanvas.height / dpr;
+      gCtx.save(); gCtx.scale(dpr, dpr); gCtx.clearRect(0, 0, cssW, cssH);
+
+      let targetNorm = 0.04;
+      if (typeof currentSpiceValue === 'number' && Number.isFinite(currentSpiceValue)) {
+        targetNorm = Math.max(-0.03, Math.min(1.03, (currentSpiceValue + 3.0) / 9.0));
+      }
+      const jitter = (typeof currentSpiceValue === 'number' && currentSpiceValue > 3.5)
+        ? (Math.sin(performance.now() * 0.045) * 0.006 * (currentSpiceValue - 3.5)) : 0;
+      needleVelocity = (needleVelocity + (targetNorm - needleNormPos) * 0.14) * 0.74;
+      needleNormPos += needleVelocity;
+
+      const cx = cssW / 2, cy = cssH - 22;
+      const radius = Math.min(cssW * 0.43, cssH - 36);
+      const startAngle = Math.PI * 1.06, endAngle = Math.PI * 1.94, totalSweep = endAngle - startAngle;
+
+      gCtx.beginPath(); gCtx.arc(cx, cy, radius + 12, startAngle - 0.05, endAngle + 0.05);
+      gCtx.strokeStyle = '#30363d'; gCtx.lineWidth = 6; gCtx.stroke();
+
+      const grad = gCtx.createLinearGradient(cx - radius, cy, cx + radius, cy);
+      grad.addColorStop(0.00, '#39c5cf'); grad.addColorStop(0.30, '#58a6ff');
+      grad.addColorStop(0.45, '#8b949e'); grad.addColorStop(0.68, '#ffa657');
+      grad.addColorStop(0.86, '#ff7b72'); grad.addColorStop(1.00, '#ff2e2e');
+      gCtx.beginPath(); gCtx.arc(cx, cy, radius, startAngle, endAngle);
+      gCtx.strokeStyle = grad; gCtx.lineWidth = 18; gCtx.lineCap = 'round'; gCtx.stroke();
+
+      const redStart = startAngle + ((3.5 + 3.0) / 9.0) * totalSweep;
+      gCtx.beginPath(); gCtx.arc(cx, cy, radius - 14, redStart, endAngle);
+      gCtx.strokeStyle = 'rgba(255, 68, 68, 0.55)'; gCtx.lineWidth = 4; gCtx.setLineDash([5, 4]); gCtx.stroke(); gCtx.setLineDash([]);
+
+      for (let val = -3; val <= 6; val += 0.5) {
+        const ang = startAngle + ((val + 3.0) / 9.0) * totalSweep;
+        const isMajor = Number.isInteger(val);
+        gCtx.beginPath();
+        gCtx.moveTo(cx + Math.cos(ang) * (radius - (isMajor ? 22 : 14)), cy + Math.sin(ang) * (radius - (isMajor ? 22 : 14)));
+        gCtx.lineTo(cx + Math.cos(ang) * (radius + 8), cy + Math.sin(ang) * (radius + 8));
+        gCtx.strokeStyle = isMajor ? '#e0e6ed' : 'rgba(139, 148, 158, 0.5)';
+        gCtx.lineWidth = isMajor ? 2.2 : 1.1; gCtx.stroke();
+        if (isMajor) {
+          gCtx.fillStyle = val >= 3 ? '#ff7b72' : (val <= -1 ? '#56d4dd' : '#c9d1d9');
+          gCtx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+          gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle';
+          gCtx.fillText(val > 0 ? `+${val}` : `${val}`, cx + Math.cos(ang) * (radius - 34), cy + Math.sin(ang) * (radius - 34));
+        }
+      }
+
+      gCtx.font = '800 13px sans-serif'; gCtx.fillStyle = '#56d4dd'; gCtx.textAlign = 'right';
+      gCtx.fillText('❄ MINTY', cx - radius - 18, cy - 4);
+      gCtx.fillStyle = '#ff6b6b'; gCtx.textAlign = 'left';
+      gCtx.fillText('SPICY 🔥', cx + radius + 18, cy - 4);
+
+      const rating = getRidiculousFlavorRating(currentSpiceValue);
+      gCtx.textAlign = 'center'; gCtx.fillStyle = rating.color; gCtx.font = '800 13px sans-serif';
+      gCtx.fillText(rating.title, cx, cy - radius * 0.44);
+      gCtx.fillStyle = '#ffffff'; gCtx.font = '700 16px ui-monospace, SFMono-Regular, Menlo, monospace';
+      gCtx.fillText(typeof currentSpiceValue === 'number' ? `${currentSpiceValue >= 0 ? '+' : ''}${currentSpiceValue.toFixed(2)} kg/m³` : '--- kg/m³', cx, cy - radius * 0.26);
+      gCtx.fillStyle = '#8b949e'; gCtx.font = '500 10.5px sans-serif';
+      gCtx.fillText(rating.sub, cx, cy - radius * 0.13);
+
+      const needleAngle = startAngle + Math.max(-0.04, Math.min(1.04, needleNormPos + jitter)) * totalSweep;
+      gCtx.save(); gCtx.translate(cx, cy); gCtx.rotate(needleAngle);
+      gCtx.shadowColor = (typeof currentSpiceValue === 'number' && currentSpiceValue >= 1.5) ? 'rgba(255,85,85,0.85)' : 'rgba(86,212,221,0.75)';
+      gCtx.shadowBlur = 14;
+      gCtx.beginPath(); gCtx.moveTo(-24, -5); gCtx.lineTo(radius + 6, -1.2); gCtx.lineTo(radius + 12, 0); gCtx.lineTo(radius + 6, 1.2); gCtx.lineTo(-24, 5); gCtx.closePath();
+      gCtx.fillStyle = '#ff3b30'; gCtx.fill();
+      gCtx.shadowBlur = 0; gCtx.beginPath(); gCtx.moveTo(-20, 0); gCtx.lineTo(radius + 4, 0);
+      gCtx.strokeStyle = '#ffffff'; gCtx.lineWidth = 1.6; gCtx.stroke();
+      gCtx.restore();
+
+      const capGrad = gCtx.createRadialGradient(cx - 4, cy - 4, 2, cx, cy, 18);
+      capGrad.addColorStop(0, '#ffffff'); capGrad.addColorStop(0.35, '#8b949e'); capGrad.addColorStop(1, '#161b22');
+      gCtx.beginPath(); gCtx.arc(cx, cy, 17, 0, Math.PI * 2); gCtx.fillStyle = capGrad; gCtx.fill();
+      gCtx.strokeStyle = '#58a6ff'; gCtx.lineWidth = 2; gCtx.stroke();
+      gCtx.restore();
+
+      gaugeAnimFrame = requestAnimationFrame(drawRidiculousSpiceGauge);
+    }
+
+    function toggleRidiculousNeedleMode() {
+      isRidiculousNeedleMode = !isRidiculousNeedleMode;
+      document.body.classList.toggle('ridiculous-needle-mode', isRidiculousNeedleMode);
+      if (isRidiculousNeedleMode) {
+        needleVelocity = 0.085;
+        if (gaugeAnimFrame) cancelAnimationFrame(gaugeAnimFrame);
+        drawRidiculousSpiceGauge();
+      } else if (gaugeAnimFrame) {
+        cancelAnimationFrame(gaugeAnimFrame); gaugeAnimFrame = null;
+      }
+      requestAnimationFrame(() => resizeProfileCanvas());
+    }
+
+    document.getElementById('spice-meter-card').addEventListener('dblclick', (e) => { e.preventDefault(); toggleRidiculousNeedleMode(); });
+    document.getElementById('ridiculous-spice-takeover').addEventListener('dblclick', (e) => { e.preventDefault(); toggleRidiculousNeedleMode(); });
+
+    function findNearestIndex(arr, target) {
+      let bestIdx = 0, bestDist = Infinity;
+      for (let i = 0; i < arr.length; i++) {
+        const d = Math.abs(arr[i] - target);
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      }
+      return bestIdx;
+    }
+
+    function getLookupCellKey(lat, lon) {
+      const wrappedLon = ((lon % 360) + 360) % 360;
+      if (godasCache && godasCache.meta && Array.isArray(godasCache.meta.lats) && Array.isArray(godasCache.meta.lons)) {
+        return `${findNearestIndex(godasCache.meta.lats, lat)}_${findNearestIndex(godasCache.meta.lons, wrappedLon)}`;
+      }
+      return `${Math.round((Math.max(-74.5, Math.min(64.5, lat)) + 74.5) / 2.0)}_${Math.round(wrappedLon / 2.0) % 180}`;
+    }
+
+    function getBgcLookupCellKey(lat, lon) {
+      const wrappedLon = ((lon % 360) + 360) % 360;
+      if (bgcCache && bgcCache.meta && Array.isArray(bgcCache.meta.lats) && Array.isArray(bgcCache.meta.lons)) {
+        return `${findNearestIndex(bgcCache.meta.lats, lat)}_${findNearestIndex(bgcCache.meta.lons, wrappedLon)}`;
+      }
+      return 'none';
+    }
+
+    function generateFallbackProfile(lat, lon, reasonTag = "Fallback Climatology") {
+      const absLat = Math.abs(lat);
+      const tropicalFactor = Math.exp(-Math.pow(absLat / 28, 2));
+      const subtropicalFactor = Math.exp(-Math.pow((absLat - 25) / 14, 2));
+      const sst = -1.5 + 29.5 * tropicalFactor;
+      const sss = 34.2 + 2.1 * subtropicalFactor - 0.5 * Math.exp(-Math.pow(absLat / 8, 2));
+      const eqUndercurrent = Math.exp(-Math.pow(lat / 3.5, 2));
+
+      const levels = [1, 5, 15, 30, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 6000];
+      const temp = [], salt = [], ucur = [], vcur = [], dzdt = [];
+      levels.forEach(z => {
+        const mixedZ = Math.max(0, z - 35);
+        temp.push(1.4 + (sst - 1.4) * Math.exp(-mixedZ / (220 + 180 * (1 - tropicalFactor))));
+        salt.push(34.68 + (sss - 34.68) * Math.exp(-mixedZ / 320) - 0.18 * Math.exp(-Math.pow((z - 750) / 350, 2)) * (1 - tropicalFactor * 0.5));
+        ucur.push((0.35 * eqUndercurrent * Math.exp(-Math.pow((z - 110) / 70, 2)) - 0.18 * tropicalFactor * Math.exp(-z / 60)) * Math.exp(-z / 1200));
+        vcur.push(0.08 * Math.sin((lat * Math.PI) / 45) * Math.exp(-z / 180));
+        dzdt.push(0.025 * (eqUndercurrent - 0.3 * subtropicalFactor) * Math.sin(Math.min(Math.PI, (z / 400) * Math.PI)) * Math.exp(-z / 1000));
+      });
+
+      return {
+        isCachedData: false,
+        sourceLabel: `${reasonTag} (${lat.toFixed(1)}°, ${lon.toFixed(1)}°)`,
+        depths: levels,
+        bgcDepths: null,
+        data: { temp, salt, ucur, vcur, dzdt },
+        horizons: computeFallbackHorizons(lat, lon, levels, temp, salt)
+      };
+    }
+
+    // =========================================================================
+    // MULTI-YEAR & BGC CACHE MANAGERS (./godas_cache/ & ./bgc_cache/)
+    // =========================================================================
+    async function loadCacheManifest() {
+      try {
+        const resp = await fetch(`${CACHE_DIR}/manifest.json`, { cache: "no-store" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        cacheManifest = await resp.json();
+        ensureCacheLoadedForSimDate(currentSimDateStr);
+      } catch (e) {
+        tryAutoLoadLocalCache();
+      }
+      loadBgcManifest();
+    }
+
+    async function loadBgcManifest() {
+      try {
+        const resp = await fetch(`${BGC_CACHE_DIR}/manifest.json`, { cache: "no-store" });
+        if (!resp.ok) return;
+        bgcManifest = await resp.json();
+        ensureBgcCacheLoadedForSimDate(currentSimDateStr);
+      } catch (e) {}
+    }
+
+    async function fetchAndStoreCache(url, targetMap, key, label) {
+      if (targetMap.has(key) || inFlightFetches.has(url)) return;
+      inFlightFetches.add(url);
+      try {
+        const resp = await fetch(url, { cache: "default" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        data._sourceFilename = url.split('/').pop();
+        targetMap.set(key, data);
+        godasCache = data;
+        updateJsonDebugBadge(data._sourceFilename, undefined);
+        updateOceanProfileForLocation(cameraGeo.lat, cameraGeo.lon);
+      } catch (err) {
+        console.warn(`Could not load ${url}:`, err);
+      } finally {
+        inFlightFetches.delete(url);
+      }
+    }
+
+    async function fetchAndStoreBgcCache(url, key) {
+      if (loadedBgcMonthCaches.has(key) || inFlightBgcFetches.has(url)) return;
+      inFlightBgcFetches.add(url);
+      try {
+        const resp = await fetch(url, { cache: "default" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        data._sourceFilename = url.split('/').pop();
+        loadedBgcMonthCaches.set(key, data);
+        bgcCache = data;
+        updateJsonDebugBadge(undefined, data._sourceFilename);
+        updateOceanProfileForLocation(cameraGeo.lat, cameraGeo.lon);
+      } catch (err) {
+        console.warn(`Could not load BGC ${url}:`, err);
+      } finally {
+        inFlightBgcFetches.delete(url);
+      }
+    }
+
+    function ensureCacheLoadedForSimDate(simDateStr) {
+      if (!simDateStr || !cacheManifest) return;
+      const yearStr = simDateStr.slice(0, 4);
+      const ymStr = simDateStr.slice(0, 7);
+
+      if (cacheManifest.pentads && cacheManifest.pentads[ymStr] && !loadedPentadCaches.has(ymStr)) {
+        fetchAndStoreCache(`${CACHE_DIR}/${cacheManifest.pentads[ymStr]}`, loadedPentadCaches, ymStr, `Pentad ${ymStr}`);
+      }
+      if (cacheManifest.months && cacheManifest.months[ymStr] && !loadedMonthCaches.has(ymStr)) {
+        fetchAndStoreCache(`${CACHE_DIR}/${cacheManifest.months[ymStr]}`, loadedMonthCaches, ymStr, `GODAS ${ymStr}`);
+      }
+      if (cacheManifest.years && cacheManifest.years[yearStr] && !loadedYearCaches.has(yearStr)) {
+        fetchAndStoreCache(`${CACHE_DIR}/${cacheManifest.years[yearStr]}`, loadedYearCaches, yearStr, `GODAS ${yearStr}`);
+      }
+    }
+
+    function ensureBgcCacheLoadedForSimDate(simDateStr) {
+      if (!simDateStr || !bgcManifest || !bgcManifest.months) return;
+      const ymStr = simDateStr.slice(0, 7);
+      if (bgcManifest.months[ymStr] && !loadedBgcMonthCaches.has(ymStr)) {
+        fetchAndStoreBgcCache(`${BGC_CACHE_DIR}/${bgcManifest.months[ymStr]}`, ymStr);
+      }
+    }
+
+    function resolveActiveSnapshot() {
+      if (currentSimDateStr) {
+        const yearStr = currentSimDateStr.slice(0, 4);
+        const ymStr = currentSimDateStr.slice(0, 7);
+
+        const pentadCache = loadedPentadCaches.get(ymStr);
+        if (pentadCache && pentadCache.snapshots) {
+          const dates = Object.keys(pentadCache.snapshots).sort();
+          const best = dates.filter(d => d <= currentSimDateStr).pop() || dates[0];
+          godasCache = pentadCache;
+          updateJsonDebugBadge(pentadCache._sourceFilename || 'pentad.json', undefined);
+          return { cells: pentadCache.snapshots[best], label: `${best} (Pentad)`, reason: "Land / Out of Grid — Fallback" };
+        }
+        const monthCache = loadedMonthCaches.get(ymStr);
+        if (monthCache && monthCache.snapshots) {
+          const dates = Object.keys(monthCache.snapshots).sort();
+          const best = dates.filter(d => d <= currentSimDateStr).pop() || dates[0];
+          godasCache = monthCache;
+          updateJsonDebugBadge(monthCache._sourceFilename || `godas_${ymStr.replace('-', '_')}.json`, undefined);
+          return { cells: monthCache.snapshots[best], label: best, reason: "Land / Out of Grid — Fallback" };
+        }
+        const yearCache = loadedYearCaches.get(yearStr);
+        if (yearCache && yearCache.snapshots) {
+          const dates = Object.keys(yearCache.snapshots).sort();
+          const best = dates.filter(d => d <= currentSimDateStr).pop() || dates[0];
+          godasCache = yearCache;
+          updateJsonDebugBadge(yearCache._sourceFilename || 'monthly.json', undefined);
+          return { cells: yearCache.snapshots[best], label: best, reason: "Land / Out of Grid — Fallback" };
+        }
+      }
+
+      if (godasCache && godasCache._sourceFilename) updateJsonDebugBadge(godasCache._sourceFilename, undefined);
+      if (godasCache && godasCache.cells) {
+        return { cells: godasCache.cells, label: "GODAS", reason: "Land / Out of Grid — Fallback" };
+      }
+      if (godasCache && godasCache.snapshots) {
+        const dates = Object.keys(godasCache.snapshots).sort();
+        const best = currentSimDateStr ? (dates.filter(d => d <= currentSimDateStr).pop() || dates[0]) : dates[0];
+        return { cells: godasCache.snapshots[best], label: best, reason: "Land / Out of Grid — Fallback" };
+      }
+      return { cells: null, label: null, reason: "No Cache Loaded — Fallback" };
+    }
+
+    function resolveActiveBgcSnapshot() {
+      if (currentSimDateStr) {
+        const ymStr = currentSimDateStr.slice(0, 7);
+        const mc = loadedBgcMonthCaches.get(ymStr);
+        if (mc && mc.snapshots) {
+          bgcCache = mc;
+          updateJsonDebugBadge(undefined, mc._sourceFilename || `bgc_${ymStr.replace('-', '_')}.json`);
+          const dates = Object.keys(mc.snapshots).sort();
+          return { cells: mc.snapshots[dates[0]], meta: mc.meta, label: dates[0] };
+        }
+      }
+      if (bgcCache && bgcCache.snapshots) {
+        updateJsonDebugBadge(undefined, bgcCache._sourceFilename || 'bgc.json');
+        const dates = Object.keys(bgcCache.snapshots).sort();
+        const best = currentSimDateStr ? (dates.filter(d => d <= currentSimDateStr).pop() || dates[0]) : dates[0];
+        return { cells: bgcCache.snapshots[best], meta: bgcCache.meta, label: best };
+      }
+      updateJsonDebugBadge(undefined, 'none');
+      return { cells: null, meta: null, label: null };
+    }
+
+    function lookupBgcColumn(lat, lon) {
+      const snap = resolveActiveBgcSnapshot();
+      if (!snap.cells || !snap.meta || !Array.isArray(snap.meta.lats)) return null;
+
+      const wrappedLon = ((lon % 360) + 360) % 360;
+      const yi = findNearestIndex(snap.meta.lats, lat);
+      const xi = findNearestIndex(snap.meta.lons, wrappedLon);
+
+      let cell = snap.cells[`${yi}_${xi}`];
+      if (!cell) {
+        let bestDistSq = Infinity;
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            const ny = yi + dy, nx = (xi + dx + snap.meta.lons.length) % snap.meta.lons.length;
+            const cand = snap.cells[`${ny}_${nx}`];
+            if (cand) {
+              const dLat = snap.meta.lats[ny] - lat;
+              const dLon = ((snap.meta.lons[nx] - wrappedLon + 540) % 360) - 180;
+              const d2 = dLat * dLat + dLon * dLon;
+              if (d2 < bestDistSq) { bestDistSq = d2; cell = cand; }
+            }
+          }
+        }
+      }
+      if (!cell || !Array.isArray(cell.z) || cell.z.length < 2) return null;
+      return { cell, label: snap.label };
+    }
+
+    function lookupCachedOceanColumn(lat, lon) {
+      const snap = resolveActiveSnapshot();
+      const bgcHit = lookupBgcColumn(lat, lon);
+
+      if (!snap.cells || !godasCache || !godasCache.meta) {
+        return { profile: null, reason: snap.reason || "No Cache Loaded — Fallback" };
+      }
+
+      const wrappedLon = ((lon % 360) + 360) % 360;
+      const yi = findNearestIndex(godasCache.meta.lats, lat);
+      const xi = findNearestIndex(godasCache.meta.lons, wrappedLon);
+
+      let cell = snap.cells[`${yi}_${xi}`];
+      let matchedLat = godasCache.meta.lats[yi], matchedLon = godasCache.meta.lons[xi];
+
+      if (!cell) {
+        let bestDistSq = Infinity;
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            const ny = yi + dy, nx = (xi + dx + godasCache.meta.lons.length) % godasCache.meta.lons.length;
+            const candidate = snap.cells[`${ny}_${nx}`];
+            if (candidate) {
+              const dLat = godasCache.meta.lats[ny] - lat;
+              const dLon = ((godasCache.meta.lons[nx] - wrappedLon + 540) % 360) - 180;
+              const d2 = dLat * dLat + dLon * dLon;
+              if (d2 < bestDistSq) { bestDistSq = d2; cell = candidate; matchedLat = godasCache.meta.lats[ny]; matchedLon = godasCache.meta.lons[nx]; }
+            }
+          }
+        }
+      }
+      if (!cell || !Array.isArray(cell.z) || cell.z.length < 2) {
+        return { profile: null, reason: "Land / Out of Grid — Fallback" };
+      }
+
+      const displayLon = matchedLon > 180 ? matchedLon - 360 : matchedLon;
+      const data = {
+        temp: cell.temp || [], salt: cell.salt || [],
+        ucur: cell.ucur || [], vcur: cell.vcur || [], dzdt: cell.dzdt || [],
+        no3: [], po4: [], si: [], o2: [], dic: [], ta: [], ph: []
+      };
+      let bgcDepths = null;
+      let horizons = cell.horizons || computeFallbackHorizons(matchedLat, matchedLon, cell.z, data.temp, data.salt);
+
+      if (bgcHit && bgcHit.cell) {
+        bgcDepths = bgcHit.cell.z;
+        data.no3 = bgcHit.cell.no3 || [];
+        data.po4 = bgcHit.cell.po4 || [];
+        data.si  = bgcHit.cell.si  || [];
+        data.o2  = bgcHit.cell.o2  || [];
+        data.dic = bgcHit.cell.dic || [];
+        data.ta  = bgcHit.cell.ta  || [];
+        data.ph  = bgcHit.cell.ph  || [];
+        horizons = applyBgcHorizonOverrides(horizons, bgcDepths, data, cell.z, data);
+      }
+
+      const bgcTag = bgcHit ? ` + BGC` : '';
+      return {
+        profile: {
+          isCachedData: true,
+          sourceLabel: `GODAS [${snap.label || 'Cache'}]${bgcTag} @ ${matchedLat.toFixed(1)}°, ${displayLon.toFixed(1)}°`,
+          depths: cell.z,
+          bgcDepths,
+          data,
+          horizons
+        },
+        reason: null
+      };
+    }
+
+    function updateOceanProfileForLocation(lat, lon, shouldRedraw = true) {
+      const pill = document.getElementById('profile-source-pill');
+      const pillText = document.getElementById('profile-source-text');
+      const lookup = lookupCachedOceanColumn(lat, lon);
+      if (lookup.profile) {
+        currentProfile = lookup.profile;
+        pill.className = 'live'; pillText.textContent = lookup.profile.sourceLabel;
+      } else {
+        currentProfile = generateFallbackProfile(lat, lon, lookup.reason);
+        pill.className = 'fallback'; pillText.textContent = currentProfile.sourceLabel;
+      }
+
+      if (currentProfile && Array.isArray(currentProfile.depths) && currentProfile.depths.length > 0) {
+        cameraGeo.seafloorDepth = currentProfile.depths[currentProfile.depths.length - 1];
+      } else {
+        cameraGeo.seafloorDepth = null;
+      }
+      updateSpiceMeterUI();
+      if (shouldRedraw) drawProfileChart();
+    }
+
+    function ingestGodasCachePayload(parsedJson, filename = null) {
+      if (!parsedJson || !parsedJson.meta || (!parsedJson.cells && !parsedJson.snapshots)) {
+        throw new Error("Invalid cache JSON structure");
+      }
+      if (filename) parsedJson._sourceFilename = filename;
+      godasCache = parsedJson;
+      if (parsedJson._sourceFilename) updateJsonDebugBadge(parsedJson._sourceFilename, undefined);
+      updateOceanProfileForLocation(cameraGeo.lat, cameraGeo.lon);
+    }
+
+    async function tryAutoLoadLocalCache() {
+      try {
+        const resp = await fetch(`./${CACHE_FILENAME}`, { cache: "no-store" });
+        if (!resp.ok) return;
+        ingestGodasCachePayload(await resp.json(), CACHE_FILENAME);
+      } catch (e) {}
+    }
+
+    const BGC_KEYS = new Set(['no3', 'po4', 'si', 'o2', 'dic', 'ta', 'ph']);
+    function getDepthsForVar(varKey) {
+      if (!currentProfile) return [];
+      if (BGC_KEYS.has(varKey)) return currentProfile.bgcDepths || [];
+      return currentProfile.depths || [];
+    }
+
+    const profileCanvas = document.getElementById('profile-chart');
+    const pCtx = profileCanvas.getContext('2d');
+    const AXIS_ROW_HEIGHT = 26;
+    const profPad = { top: 68, right: 98, bottom: 16, left: 118 };
+
+    function syncDynamicTopPadding() {
+      const enabledCount = Object.keys(profileVars).filter(k => profileVars[k].enabled).length;
+      profPad.top = Math.max(20, 14 + enabledCount * AXIS_ROW_HEIGHT);
+    }
+
+    function getSplitGeometry() {
+      syncDynamicTopPadding();
+      const plotTop = profPad.top, plotBottom = profileCanvas.height - profPad.bottom;
+      const totalH = Math.max(40, plotBottom - plotTop), halfH = (totalH - SPLIT_GAP_PX) / 2;
+      return { plotTop, plotBottom, topPaneBottom: plotTop + halfH, bottomPaneTop: plotTop + halfH + SPLIT_GAP_PX, halfH };
+    }
+
+    function pDepthToPixel(depthMeters) {
+      syncDynamicTopPadding();
+      const plotTop = profPad.top, plotBottom = profileCanvas.height - profPad.bottom, totalH = plotBottom - plotTop;
+      if (depthAxisMode === 'log') {
+        const clamped = Math.max(LOG_MIN_DEPTH, Math.min(LOG_MAX_DEPTH, depthMeters));
+        return plotTop + ((Math.log10(clamped) - Math.log10(LOG_MIN_DEPTH)) / (Math.log10(LOG_MAX_DEPTH) - Math.log10(LOG_MIN_DEPTH))) * totalH;
+      }
+      if (depthAxisMode === 'linear') {
+        const clamped = Math.max(LINEAR_MIN_DEPTH, Math.min(LINEAR_MAX_DEPTH, depthMeters));
+        return plotTop + ((clamped - LINEAR_MIN_DEPTH) / (LINEAR_MAX_DEPTH - LINEAR_MIN_DEPTH)) * totalH;
+      }
+      const g = getSplitGeometry();
+      const clamped = Math.max(0, Math.min(LINEAR_MAX_DEPTH, depthMeters));
+      return clamped <= SPLIT_KNEE_DEPTH
+        ? g.plotTop + (clamped / SPLIT_KNEE_DEPTH) * g.halfH
+        : g.bottomPaneTop + ((clamped - SPLIT_KNEE_DEPTH) / (LINEAR_MAX_DEPTH - SPLIT_KNEE_DEPTH)) * g.halfH;
+    }
+
+    function pPixelToDepth(py) {
+      syncDynamicTopPadding();
+      const plotTop = profPad.top, plotBottom = profileCanvas.height - profPad.bottom, totalH = plotBottom - plotTop;
+      if (depthAxisMode === 'log') {
+        const t = Math.max(0, Math.min(1, (py - plotTop) / totalH));
+        return Math.pow(10, Math.log10(LOG_MIN_DEPTH) + t * (Math.log10(LOG_MAX_DEPTH) - Math.log10(LOG_MIN_DEPTH)));
+      }
+      if (depthAxisMode === 'linear') {
+        return LINEAR_MIN_DEPTH + Math.max(0, Math.min(1, (py - plotTop) / totalH)) * (LINEAR_MAX_DEPTH - LINEAR_MIN_DEPTH);
+      }
+      const g = getSplitGeometry();
+      if (py <= g.topPaneBottom) return Math.max(0, Math.min(1, (py - g.plotTop) / g.halfH)) * SPLIT_KNEE_DEPTH;
+      if (py < g.bottomPaneTop) return SPLIT_KNEE_DEPTH;
+      return SPLIT_KNEE_DEPTH + Math.max(0, Math.min(1, (py - g.bottomPaneTop) / g.halfH)) * (LINEAR_MAX_DEPTH - SPLIT_KNEE_DEPTH);
+    }
+
+    function getMaxAxisDepth() { return depthAxisMode === 'log' ? LOG_MAX_DEPTH : LINEAR_MAX_DEPTH; }
+
+    function getVarRange(varKey, arr) {
+      const meta = profileVars[varKey];
+      if (meta.locked && Array.isArray(meta.lockedRange)) return meta.lockedRange;
+      const valid = (arr || []).filter(v => typeof v === 'number' && Number.isFinite(v));
+      if (valid.length === 0) return meta.defaultRange;
+      const minV = Math.min(...valid), maxV = Math.max(...valid);
+      if (Math.abs(maxV - minV) < 1e-6) { const pad = Math.max(0.1, Math.abs(minV) * 0.1); return [minV - pad, maxV + pad]; }
+      const span = maxV - minV;
+      return [minV - span * 0.08, maxV + span * 0.08];
+    }
+
+    function interpolateProfileAtDepth(targetDepth) {
+      if (!currentProfile) return {};
+      const result = {};
+      Object.keys(profileVars).forEach(key => {
+        const depths = getDepthsForVar(key);
+        const vals = currentProfile.data[key];
+        if (!depths || depths.length === 0 || !vals || vals.length === 0) return;
+        if (targetDepth <= depths[0]) { result[key] = vals[0]; return; }
+        if (targetDepth >= depths[depths.length - 1]) { result[key] = vals[depths.length - 1]; return; }
+        for (let i = 0; i < depths.length - 1; i++) {
+          if (targetDepth >= depths[i] && targetDepth <= depths[i + 1]) {
+            const v0 = vals[i], v1 = vals[i + 1];
+            result[key] = (v0 === null || v1 === null) ? (v0 ?? v1) : v0 + ((targetDepth - depths[i]) / (depths[i + 1] - depths[i])) * (v1 - v0);
+            return;
+          }
+        }
+      });
+      return result;
+    }
+
+    function formatDepthTickLabel(meters) {
+      if (meters === 0) return "0 m";
+      if (meters >= 1000) { const km = meters / 1000; return Number.isInteger(km) ? `${km} km` : `${km.toFixed(1)} km`; }
+      return `${Math.round(meters)} m`;
+    }
+
+    function syncLockAxesButton() {
+      const btn = document.getElementById('lock-axes-btn');
+      const allKeys = Object.keys(profileVars);
+      const lockedCount = allKeys.filter(k => profileVars[k].locked).length;
+      if (lockedCount === allKeys.length) {
+        btn.classList.add('active');
+        btn.textContent = 'Lock Axes: All Locked';
+      } else if (lockedCount > 0) {
+        btn.classList.add('active');
+        btn.textContent = `Lock Axes: ${lockedCount} Locked`;
+      } else {
+        btn.classList.remove('active');
+        btn.textContent = 'Lock Axes: Auto';
+      }
+    }
+
+    function drawProfileChart() {
+      syncDynamicTopPadding();
+      const W = profileCanvas.width, H = profileCanvas.height;
+      pCtx.clearRect(0, 0, W, H);
+
+      const plotLeft = profPad.left, plotRight = W - profPad.right;
+      const plotTop = profPad.top, plotBottom = H - profPad.bottom;
+      const plotWidth = plotRight - plotLeft;
+      const splitGeo = getSplitGeometry();
+      const maxAxisD = getMaxAxisDepth();
+      const minSurfaceD = depthAxisMode === 'log' ? LOG_MIN_DEPTH : 0;
+      const isUnderwater = cameraGeo.altitude < 0;
+
+      // Vertical grid lines
+      pCtx.strokeStyle = '#181e28'; pCtx.lineWidth = 1;
+      for (let i = 0; i <= 10; i++) {
+        const px = plotLeft + (i / 10) * plotWidth;
+        pCtx.beginPath(); pCtx.moveTo(px, plotTop); pCtx.lineTo(px, plotBottom); pCtx.stroke();
+      }
+
+      // Horizontal depth grid ticks
+      const tickDepths = depthAxisMode === 'log' ? [1, 10, 100, 1000, 10000]
+        : (depthAxisMode === 'linear' ? [0, 1000, 2000, 3000, 4000, 5000, 6000] : [0, 100, 200, 300, 1500, 3000, 4500, 6500]);
+
+      pCtx.fillStyle = '#8b949e'; pCtx.font = '10.5px sans-serif'; pCtx.textAlign = 'right';
+      tickDepths.forEach(d => {
+        if (depthAxisMode === 'split' && d === SPLIT_KNEE_DEPTH) {
+          pCtx.strokeStyle = '#262f3d';
+          pCtx.beginPath();
+          pCtx.moveTo(plotLeft, splitGeo.topPaneBottom); pCtx.lineTo(plotRight, splitGeo.topPaneBottom);
+          pCtx.moveTo(plotLeft, splitGeo.bottomPaneTop); pCtx.lineTo(plotRight, splitGeo.bottomPaneTop);
+          pCtx.stroke();
+          pCtx.fillStyle = '#79c0ff';
+          pCtx.fillText("300 m (Upper)", plotLeft - 8, splitGeo.topPaneBottom - 2);
+          pCtx.fillText("300 m (Deep)", plotLeft - 8, splitGeo.bottomPaneTop + 9);
+          pCtx.fillStyle = '#8b949e';
+          return;
+        }
+        const py = pDepthToPixel(d);
+        pCtx.strokeStyle = '#181e28';
+        pCtx.beginPath(); pCtx.moveTo(plotLeft, py); pCtx.lineTo(plotRight, py); pCtx.stroke();
+        pCtx.fillText(formatDepthTickLabel(d), plotLeft - 10, py + 3.5);
+      });
+
+      // Reference Oceanographic Zone Landmarks
+      [
+        { label: "Euphotic Zone (200 m)", depth: 200 },
+        { label: "Thermocline Base (1000 m)", depth: 1000 },
+        { label: "Abyssal Plain (4000 m)", depth: 4000 }
+      ].forEach(lm => {
+        if (lm.depth > maxAxisD) return;
+        const py = pDepthToPixel(lm.depth);
+        pCtx.save();
+        pCtx.strokeStyle = 'rgba(139, 148, 158, 0.2)'; pCtx.setLineDash([2, 4]);
+        pCtx.beginPath(); pCtx.moveTo(plotLeft, py); pCtx.lineTo(plotRight, py); pCtx.stroke();
+        pCtx.fillStyle = '#586069'; pCtx.font = '9.5px sans-serif'; pCtx.textAlign = 'right';
+        pCtx.fillText(lm.label, plotRight - 6, py - 3);
+        pCtx.restore();
+      });
+
+      // Toggleable Depth Horizons
+      if (currentProfile && currentProfile.horizons) {
+        Object.keys(horizonMeta).forEach(hKey => {
+          const meta = horizonMeta[hKey];
+          const zVal = currentProfile.horizons[hKey];
+          if (!meta.enabled || typeof zVal !== 'number' || !Number.isFinite(zVal)) return;
+          if (zVal < minSurfaceD || zVal > maxAxisD) return;
+
+          const hy = pDepthToPixel(zVal);
+          pCtx.save();
+          pCtx.strokeStyle = meta.color;
+          pCtx.lineWidth = 1.4;
+          pCtx.globalAlpha = 0.85;
+          pCtx.setLineDash(meta.dash);
+          pCtx.beginPath(); pCtx.moveTo(plotLeft, hy); pCtx.lineTo(plotRight, hy); pCtx.stroke();
+
+          pCtx.setLineDash([]);
+          pCtx.fillStyle = meta.color;
+          pCtx.font = '600 9.5px sans-serif';
+          pCtx.textAlign = 'right';
+          const labelY = hy > plotBottom - 12 ? hy - 3.5 : hy - 3;
+          pCtx.fillText(`${meta.label} (~${Math.round(zVal).toLocaleString()} m)`, plotRight - 6, labelY);
+          pCtx.restore();
+        });
+      }
+
+      // Draw Profile Curves & Top-Stacked Parameter X-Axes
+      if (currentProfile) {
+        const isRealCache = currentProfile.isCachedData;
+        const enabledKeys = Object.keys(profileVars).filter(k => profileVars[k].enabled);
+
+        pCtx.save();
+        pCtx.beginPath(); pCtx.rect(plotLeft, plotTop, plotWidth, plotBottom - plotTop); pCtx.clip();
+
+        enabledKeys.forEach(key => {
+          const meta = profileVars[key];
+          const vals = currentProfile.data[key];
+          const depths = getDepthsForVar(key);
+          if (!vals || vals.length === 0 || !depths || depths.length === 0) return;
+          const [minV, maxV] = getVarRange(key, vals);
+
+          pCtx.save();
+          pCtx.strokeStyle = meta.color;
+          pCtx.lineWidth = isRealCache ? 2.4 : 1.35;
+          pCtx.globalAlpha = isRealCache ? 0.96 : 0.52;
+          pCtx.setLineDash(isRealCache ? [] : [5, 4]);
+
+          pCtx.beginPath();
+          let started = false;
+          for (let i = 0; i < depths.length; i++) {
+            const v = vals[i], z = depths[i];
+            if (v === null || !Number.isFinite(v)) continue;
+            if (depthAxisMode === 'log' && z < LOG_MIN_DEPTH) continue;
+            if (z > maxAxisD) continue;
+            const px = plotLeft + ((v - minV) / (maxV - minV)) * plotWidth;
+            const py = pDepthToPixel(z);
+            if (!started) { pCtx.moveTo(px, py); started = true; } else pCtx.lineTo(px, py);
+          }
+          pCtx.stroke();
+
+          if (isRealCache) {
+            pCtx.fillStyle = meta.color;
+            for (let i = 0; i < depths.length; i++) {
+              const v = vals[i], z = depths[i];
+              if (v === null || !Number.isFinite(v) || (depthAxisMode === 'log' && z < LOG_MIN_DEPTH) || z > maxAxisD) continue;
+              const px = plotLeft + ((v - minV) / (maxV - minV)) * plotWidth;
+              pCtx.beginPath(); pCtx.arc(px, pDepthToPixel(z), 2.1, 0, Math.PI * 2); pCtx.fill();
+            }
+          }
+          pCtx.restore();
+        });
+        pCtx.restore();
+
+        if (enabledKeys.length > 0) {
+          enabledKeys.forEach((key, idx) => {
+            const meta = profileVars[key];
+            const [minV, maxV] = getVarRange(key, currentProfile.data[key]);
+            const span = maxV - minV, axisY = 18 + idx * AXIS_ROW_HEIGHT;
+            const lockTag = meta.locked ? ' [L]' : '';
+            pCtx.save();
+            pCtx.strokeStyle = meta.color; pCtx.fillStyle = meta.color; pCtx.globalAlpha = isRealCache ? 0.94 : 0.68;
+            pCtx.font = '600 10px sans-serif'; pCtx.textAlign = 'right';
+            pCtx.fillText(`${meta.label}${lockTag} (${meta.unit})`, plotLeft - 10, axisY + 3.5);
+            pCtx.lineWidth = meta.locked ? 1.8 : 1.1;
+            pCtx.beginPath(); pCtx.moveTo(plotLeft, axisY); pCtx.lineTo(plotRight, axisY); pCtx.stroke();
+            pCtx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+            for (let t = 0; t <= 5; t++) {
+              const frac = t / 5, tx = plotLeft + frac * plotWidth, val = minV + frac * span;
+              pCtx.beginPath(); pCtx.moveTo(tx, axisY - 3); pCtx.lineTo(tx, axisY + 3); pCtx.stroke();
+              const fmtVal = Math.abs(span) < 0.2 ? val.toFixed(3) : (Math.abs(span) < 5 ? val.toFixed(2) : val.toFixed(1));
+              pCtx.textAlign = t === 0 ? 'left' : (t === 5 ? 'right' : 'center');
+              pCtx.fillText(fmtVal, tx, axisY - 5);
+            }
+            pCtx.restore();
+          });
+        }
+      }
+
+      // Split-axis break indicator
+      if (depthAxisMode === 'split') {
+        const y1 = splitGeo.topPaneBottom, y2 = splitGeo.bottomPaneTop;
+        pCtx.save(); pCtx.fillStyle = '#090c11'; pCtx.fillRect(plotLeft - 6, y1, plotWidth + 12, y2 - y1);
+        pCtx.strokeStyle = '#58a6ff'; pCtx.lineWidth = 1.4;
+        [plotLeft, plotRight].forEach(bx => {
+          pCtx.beginPath(); pCtx.moveTo(bx - 5, y1 + 2); pCtx.lineTo(bx + 5, y1 - 2);
+          pCtx.moveTo(bx - 5, y2 + 2); pCtx.lineTo(bx + 5, y2 - 2); pCtx.stroke();
+        });
+        pCtx.strokeStyle = 'rgba(88, 166, 255, 0.25)'; pCtx.setLineDash([4, 4]);
+        pCtx.beginPath(); pCtx.moveTo(plotLeft, (y1 + y2) / 2); pCtx.lineTo(plotRight, (y1 + y2) / 2); pCtx.stroke();
+        pCtx.restore();
+      }
+
+      // Right-Side Pelagic Ocean Zones Bar
+      const barX = plotRight + 8, barW = 82;
+      OCEAN_ZONES.forEach(zone => {
+        if (zone.min >= maxAxisD) return;
+        const zTop = Math.max(minSurfaceD, zone.min), zBot = Math.min(maxAxisD, zone.max);
+        if (zBot <= zTop) return;
+        const yTop = pDepthToPixel(zTop), yBot = pDepthToPixel(zBot), h = yBot - yTop;
+        if (h < 2) return;
+        const isActive = isUnderwater && cameraGeo.depth >= zone.min && (cameraGeo.depth < zone.max || zone.id === 'hadal');
+
+        pCtx.save();
+        pCtx.fillStyle = `rgba(${zone.color}, ${isActive ? 0.34 : 0.08})`;
+        pCtx.strokeStyle = isActive ? `rgba(${zone.color}, 0.95)` : '#262c36';
+        pCtx.lineWidth = isActive ? 1.6 : 1;
+        pCtx.fillRect(barX, yTop, barW, h); pCtx.strokeRect(barX, yTop, barW, h);
+        if (h >= 16) {
+          pCtx.textAlign = 'center';
+          pCtx.fillStyle = isActive ? '#ffffff' : '#8b949e';
+          pCtx.font = `${isActive ? '700' : '500'} 9.5px sans-serif`;
+          if (h >= 30) {
+            pCtx.fillText(zone.name, barX + barW / 2, yTop + h / 2 - 2);
+            pCtx.fillStyle = isActive ? `rgba(${zone.color}, 1)` : '#6e7681';
+            pCtx.font = '500 8.5px sans-serif';
+            pCtx.fillText(zone.sub, barX + barW / 2, yTop + h / 2 + 9);
+          } else {
+            pCtx.fillText(zone.sub, barX + barW / 2, yTop + h / 2 + 3);
+          }
+        }
+        pCtx.restore();
+      });
+
+      // Seafloor / Max Depth Horizontal Marker Line
+      const maxDepthVal = (typeof cameraGeo.seafloorDepth === 'number' && cameraGeo.seafloorDepth > 0)
+        ? cameraGeo.seafloorDepth
+        : (currentProfile && Array.isArray(currentProfile.depths) && currentProfile.depths.length > 0
+            ? currentProfile.depths[currentProfile.depths.length - 1] : null);
+
+      if (maxDepthVal !== null && maxDepthVal <= maxAxisD) {
+        const floorPy = pDepthToPixel(maxDepthVal);
+        pCtx.save();
+        pCtx.strokeStyle = '#d29922'; pCtx.lineWidth = 1.8; pCtx.setLineDash([6, 3]);
+        pCtx.beginPath(); pCtx.moveTo(plotLeft, floorPy); pCtx.lineTo(plotRight, floorPy); pCtx.stroke();
+        pCtx.setLineDash([]);
+        const floorLabel = `Max Depth / Seafloor: ${Math.round(maxDepthVal).toLocaleString()} m`;
+        pCtx.font = '600 9.5px sans-serif';
+        const fW = pCtx.measureText(floorLabel).width;
+        const fX = plotRight - fW - 14;
+        const fY = floorPy > plotBottom - 18 ? floorPy - 18 : floorPy + 4;
+        pCtx.fillStyle = 'rgba(13, 17, 23, 0.9)'; pCtx.strokeStyle = '#d29922'; pCtx.lineWidth = 1;
+        pCtx.beginPath(); pCtx.roundRect(fX, fY, fW + 10, 15, 3); pCtx.fill(); pCtx.stroke();
+        pCtx.fillStyle = '#e3b341'; pCtx.textAlign = 'left'; pCtx.fillText(floorLabel, fX + 5, fY + 10.5);
+        pCtx.restore();
+      }
+
+      // Main Plot Frame
+      pCtx.strokeStyle = '#30363d'; pCtx.lineWidth = 1.2; pCtx.strokeRect(plotLeft, plotTop, plotWidth, plotBottom - plotTop);
+
+      const yAxisTitle = depthAxisMode === 'log' ? "Ocean Depth (Log m)"
+        : (depthAxisMode === 'linear' ? "Ocean Depth (Linear m)" : "Depth (0–300m | 300–6500m Linear)");
+      pCtx.save(); pCtx.fillStyle = '#c9d1d9'; pCtx.font = '11.5px sans-serif'; pCtx.textAlign = 'center';
+      pCtx.translate(16, (plotTop + plotBottom) / 2); pCtx.rotate(-Math.PI / 2); pCtx.fillText(yAxisTitle, 0, 0); pCtx.restore();
+
+      // Horizontal Camera Depth Indicator Line
+      const clampedDepth = Math.max(minSurfaceD, Math.min(maxAxisD, isUnderwater ? cameraGeo.depth : minSurfaceD));
+      const depthPy = pDepthToPixel(clampedDepth);
+
+      pCtx.save();
+      pCtx.strokeStyle = cameraGeo.isUnderground ? '#ff7b72' : (isUnderwater ? '#39c5cf' : 'rgba(57, 197, 207, 0.45)');
+      pCtx.lineWidth = isUnderwater ? 2 : 1.3;
+      if (!isUnderwater) pCtx.setLineDash([4, 4]);
+      pCtx.beginPath(); pCtx.moveTo(plotLeft, depthPy); pCtx.lineTo(plotRight, depthPy); pCtx.stroke();
+
+      const dFmt = cameraGeo.depth < 10 ? cameraGeo.depth.toFixed(1) : Math.round(cameraGeo.depth).toLocaleString();
+      const tagLabel = !isUnderwater ? `Above Sea Level (Alt: ${formatDistance(Math.max(0, cameraGeo.altitude))})`
+        : (cameraGeo.isUnderground ? `Below Seafloor / Grid: ${dFmt} m`
+        : (typeof cameraGeo.seafloorDepth === 'number' && cameraGeo.seafloorDepth > 0
+          ? `Camera Depth: ${dFmt} m (${Math.min(100, Math.round((cameraGeo.depth / cameraGeo.seafloorDepth) * 100))}% to seafloor)`
+          : `Camera Depth: ${dFmt} m`));
+
+      pCtx.font = '600 10.5px sans-serif';
+      const textW = pCtx.measureText(tagLabel).width;
+      const badgeX = plotLeft + 8;
+      const badgeY = (depthPy - 20 < plotTop + 4) ? Math.min(plotBottom - 18, depthPy + 4) : Math.max(plotTop + 4, depthPy - 20);
+      pCtx.fillStyle = 'rgba(13, 17, 23, 0.92)';
+      pCtx.strokeStyle = cameraGeo.isUnderground ? '#ff7b72' : (isUnderwater ? '#39c5cf' : '#30363d');
+      pCtx.lineWidth = 1; pCtx.beginPath(); pCtx.roundRect(badgeX, badgeY, textW + 12, 16, 4); pCtx.fill(); pCtx.stroke();
+      pCtx.fillStyle = cameraGeo.isUnderground ? '#ff7b72' : (isUnderwater ? '#56d4dd' : '#8b949e');
+      pCtx.textAlign = 'left'; pCtx.fillText(tagLabel, badgeX + 6, badgeY + 11.5);
+      pCtx.restore();
+
+      // Interactive Cursor Crosshairs
+      if (hoverCursor && hoverCursor.x >= plotLeft && hoverCursor.x <= plotRight && hoverCursor.y >= plotTop && hoverCursor.y <= plotBottom) {
+        pCtx.save();
+        pCtx.strokeStyle = 'rgba(201, 209, 217, 0.55)'; pCtx.lineWidth = 1; pCtx.setLineDash([4, 3]);
+        pCtx.beginPath(); pCtx.moveTo(hoverCursor.x, plotTop); pCtx.lineTo(hoverCursor.x, plotBottom); pCtx.stroke();
+        pCtx.beginPath(); pCtx.moveTo(plotLeft, hoverCursor.y); pCtx.lineTo(plotRight, hoverCursor.y); pCtx.stroke();
+        pCtx.setLineDash([]); pCtx.strokeStyle = '#ffffff'; pCtx.lineWidth = 1.2;
+        pCtx.beginPath(); pCtx.arc(hoverCursor.x, hoverCursor.y, 3.5, 0, Math.PI * 2); pCtx.stroke();
+
+        const hDepthStr = hoverCursor.depth < 100 ? `${hoverCursor.depth.toFixed(1)} m` : `${Math.round(hoverCursor.depth).toLocaleString()} m`;
+        pCtx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+        const pillW = pCtx.measureText(hDepthStr).width + 10;
+        const pillX = Math.min(plotRight - pillW - 4, Math.max(plotLeft + 4, hoverCursor.x + 10));
+        const pillY = hoverCursor.y - 20 < plotTop + 2 ? hoverCursor.y + 6 : hoverCursor.y - 20;
+        pCtx.fillStyle = 'rgba(22, 27, 34, 0.94)'; pCtx.strokeStyle = '#58a6ff'; pCtx.lineWidth = 1;
+        pCtx.beginPath(); pCtx.roundRect(pillX, pillY, pillW, 15, 3); pCtx.fill(); pCtx.stroke();
+        pCtx.fillStyle = '#e0e6ed'; pCtx.textAlign = 'left'; pCtx.fillText(hDepthStr, pillX + 5, pillY + 11);
+        pCtx.restore();
+      }
+    }
+
+    // =========================================================================
+    // 3. INTERACTION HANDLERS
+    // =========================================================================
+    const coordsEl = document.getElementById('cursor-coords');
+    const hoveredItemsEl = document.getElementById('hovered-items');
+
+    profileCanvas.addEventListener('mousemove', (e) => {
+      const rect = profileCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      const plotLeft = profPad.left, plotRight = profileCanvas.width - profPad.right;
+      const plotTop = profPad.top, plotBottom = profileCanvas.height - profPad.bottom;
+
+      if (x >= plotLeft && x <= plotRight && y >= plotTop && y <= plotBottom) {
+        const depthMeters = pPixelToDepth(y);
+        hoverCursor = { x, y, depth: depthMeters };
+        updateSpiceMeterUI(); drawProfileChart();
+
+        const interp = interpolateProfileAtDepth(depthMeters);
+        const hoverSpice = computeFlamentSpiciness(interp.temp, interp.salt);
+        coordsEl.innerHTML =
+          `<strong>Target Depth:</strong> ${depthMeters < 100 ? depthMeters.toFixed(1) : Math.round(depthMeters).toLocaleString()} m<br/>` +
+          `<strong>Click:</strong> Dive vertically (keeps heading/pitch)`;
+
+        const pills = Object.keys(profileVars)
+          .filter(k => profileVars[k].enabled && typeof interp[k] === 'number')
+          .map(k => {
+            const meta = profileVars[k];
+            const valStr = Math.abs(interp[k]) < 1 ? interp[k].toFixed(3) : interp[k].toFixed(2);
+            return `<span class="phenom-pill" style="color:${meta.color}; background:rgba(255,255,255,0.05); border:1px solid ${meta.color};">${meta.label}: ${valStr} ${meta.unit}</span>`;
+          });
+        if (typeof hoverSpice === 'number' && Number.isFinite(hoverSpice)) {
+          pills.push(`<span class="phenom-pill" style="color:#56d4dd; background:rgba(57,197,207,0.1); border:1px solid #39c5cf;">Spiciness π: ${hoverSpice >= 0 ? '+' : ''}${hoverSpice.toFixed(2)} kg/m³</span>`);
+        }
+        hoveredItemsEl.innerHTML = pills.length > 0 ? pills.join('') : `<span class="placeholder-text">Enable a profile variable below to inspect values</span>`;
+      } else if (hoverCursor) {
+        hoverCursor = null; updateSpiceMeterUI(); drawProfileChart();
+      }
+    });
+
+    profileCanvas.addEventListener('mouseleave', () => {
+      if (hoverCursor) { hoverCursor = null; updateSpiceMeterUI(); drawProfileChart(); }
+    });
+
+    profileCanvas.addEventListener('click', (e) => {
+      const rect = profileCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      if (x >= profPad.left && x <= profileCanvas.width - profPad.right && y >= profPad.top && y <= profileCanvas.height - profPad.bottom) {
+        diveToOceanDepth(Math.max(0.5, Math.min(getMaxAxisDepth(), pPixelToDepth(y))));
+      }
+    });
+
+    // Double-click any top X-axis row to toggle Auto vs Locked (Fixed) range for that variable
+    profileCanvas.addEventListener('dblclick', (e) => {
+      const rect = profileCanvas.getBoundingClientRect();
+      const y = e.clientY - rect.top;
+      const enabledKeys = Object.keys(profileVars).filter(k => profileVars[k].enabled);
+      if (y >= 0 && y < profPad.top && enabledKeys.length > 0) {
+        for (let idx = 0; idx < enabledKeys.length; idx++) {
+          const axisY = 18 + idx * AXIS_ROW_HEIGHT;
+          if (Math.abs(y - axisY) <= AXIS_ROW_HEIGHT * 0.52) {
+            const key = enabledKeys[idx];
+            profileVars[key].locked = !profileVars[key].locked;
+            syncLockAxesButton();
+            drawProfileChart();
+            break;
+          }
+        }
+      }
+    });
+
+    document.getElementById('lock-axes-btn').addEventListener('click', () => {
+      const allKeys = Object.keys(profileVars);
+      const anyUnlocked = allKeys.some(k => !profileVars[k].locked);
+      allKeys.forEach(k => { profileVars[k].locked = anyUnlocked; });
+      syncLockAxesButton();
+      drawProfileChart();
+    });
+
+    document.querySelectorAll('.axis-mode-btn[data-axis-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.axisMode;
+        if (!mode || mode === depthAxisMode) return;
+        depthAxisMode = mode;
+        document.querySelectorAll('.axis-mode-btn[data-axis-mode]').forEach(b => b.classList.toggle('active', b.dataset.axisMode === mode));
+        drawProfileChart();
+      });
+    });
+
+    document.getElementById('load-cache-btn').addEventListener('click', () => document.getElementById('cache-file-input').click());
+    document.getElementById('cache-file-input').addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            parsed._sourceFilename = file.name;
+            const isBgc = file.name.startsWith('bgc_') || (parsed.meta && String(parsed.meta.source || '').toLowerCase().includes('bgc'));
+
+            if (isBgc && parsed.meta && parsed.meta.year && parsed.meta.month) {
+              const key = `${parsed.meta.year}-${String(parsed.meta.month).padStart(2, '0')}`;
+              loadedBgcMonthCaches.set(key, parsed);
+              bgcCache = parsed;
+              updateJsonDebugBadge(undefined, file.name);
+            } else if (parsed.meta && parsed.meta.time_mode === 'pentad' && parsed.meta.year && parsed.meta.month) {
+              const key = `${parsed.meta.year}-${String(parsed.meta.month).padStart(2, '0')}`;
+              loadedPentadCaches.set(key, parsed);
+              godasCache = parsed;
+              updateJsonDebugBadge(file.name, undefined);
+            } else if (parsed.meta && parsed.meta.time_mode === 'monthly' && parsed.meta.year && parsed.meta.month) {
+              const key = `${parsed.meta.year}-${String(parsed.meta.month).padStart(2, '0')}`;
+              loadedMonthCaches.set(key, parsed);
+              godasCache = parsed;
+              updateJsonDebugBadge(file.name, undefined);
+            } else if (parsed.meta && parsed.meta.time_mode === 'monthly' && parsed.meta.year) {
+              const key = String(parsed.meta.year);
+              loadedYearCaches.set(key, parsed);
+              godasCache = parsed;
+              updateJsonDebugBadge(file.name, undefined);
+            } else {
+              ingestGodasCachePayload(parsed, file.name);
+            }
+            updateOceanProfileForLocation(cameraGeo.lat, cameraGeo.lon);
+          } catch (err) {
+            alert(`Failed to parse ${file.name}: ${err.message}`);
+          }
+        };
+        reader.readAsText(file);
+      });
+      e.target.value = '';
+    });
+
+    document.querySelectorAll('#profile-toggles .toggle-btn, #bgc-toggles .toggle-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const vKey = btn.dataset.var;
+        profileVars[vKey].enabled = !profileVars[vKey].enabled;
+        btn.classList.toggle('inactive', !profileVars[vKey].enabled);
+        drawProfileChart();
+      });
+    });
+
+    document.querySelectorAll('#horizon-toggles .toggle-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const hKey = btn.dataset.horizon;
+        horizonMeta[hKey].enabled = !horizonMeta[hKey].enabled;
+        btn.classList.toggle('inactive', !horizonMeta[hKey].enabled);
+        drawProfileChart();
+      });
+    });
+
+    document.getElementById('reconnect-btn').addEventListener('click', () => initOpenSpaceConnection(getConfiguredPort()));
+    document.getElementById('port-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); initOpenSpaceConnection(getConfiguredPort()); }
+    });
+
+    function resizeProfileCanvas() {
+      profileCanvas.width = profileCanvas.parentElement.clientWidth;
+      profileCanvas.height = profileCanvas.parentElement.clientHeight;
+      drawProfileChart();
+    }
+
+    window.addEventListener('resize', resizeProfileCanvas);
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const savedPort = localStorage.getItem('openspace_ocean_profile_port');
+        if (savedPort) document.getElementById('port-input').value = savedPort;
+      } catch (e) {}
+      resizeProfileCanvas();
+      updateGeoBadge();
+      updateOceanProfileForLocation(cameraGeo.lat, cameraGeo.lon);
+      loadCacheManifest();
+      initOpenSpaceConnection(getConfiguredPort());
+    });
+  </script>
+</body>
+</html>
