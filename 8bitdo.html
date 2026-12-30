@@ -406,8 +406,8 @@
         { type: 'Axis',    num: '3', luaTemplate: "openspace.navigation.addGlobalRotation(0, {VALUE})", min: '-1.5', max: '1.5' },
         { type: 'Axis',    num: '1', luaTemplate: "openspace.navigation.addTruckMovement(-{VALUE})",    min: '-2.0', max: '2.0' },
         { type: 'Axis',    num: '0', luaTemplate: "openspace.navigation.addGlobalRoll({VALUE})",        min: '-1.0', max: '1.0' },
-        { type: 'Trigger', num: '7', luaTemplate: "openspace.navigation.addGlobalRoll({VALUE})",        min: '0',    max: '1.5' },
-        { type: 'Trigger', num: '6', luaTemplate: "openspace.navigation.addGlobalRoll(-{VALUE})",       min: '0',    max: '1.5' },
+        { type: 'Trigger', num: '7', luaTemplate: "openspace.time.InterpolateNextDeltaTimeStep()",        min: '0',    max: '1.5' },
+        { type: 'Trigger', num: '6', luaTemplate: "openspace.time.InterpolatePreviousDeltaTimeStep()",       min: '0',    max: '1.5' },
         ...COMMON_BUTTONS
       ],
       freefly: [
@@ -415,16 +415,16 @@
         { type: 'Axis',    num: '3', luaTemplate: "openspace.navigation.addLocalRotation(0, {VALUE})",  min: '-1.0', max: '1.0' },
         { type: 'Axis',    num: '0', luaTemplate: "openspace.navigation.addLocalRoll({VALUE})",         min: '-1.2', max: '1.2' },
         { type: 'Axis',    num: '1', luaTemplate: "openspace.navigation.addTruckMovement(-{VALUE})",    min: '-1.5', max: '1.5' },
-        { type: 'Trigger', num: '7', luaTemplate: "openspace.navigation.addTruckMovement({VALUE})",     min: '0',    max: '4.0' },
-        { type: 'Trigger', num: '6', luaTemplate: "openspace.navigation.addTruckMovement(-{VALUE})",    min: '0',    max: '4.0' },
+        { type: 'Trigger', num: '7', luaTemplate: "openspace.time.InterpolateNextDeltaTimeStep()",        min: '0',    max: '1.5' },
+        { type: 'Trigger', num: '6', luaTemplate: "openspace.time.InterpolatePreviousDeltaTimeStep()",       min: '0',    max: '1.5' },
         ...COMMON_BUTTONS
       ],
       classic: [
         { type: 'Axis',    num: '0', luaTemplate: "openspace.navigation.addGlobalRotation({VALUE}, 0)", min: '-1.5', max: '1.5' },
         { type: 'Axis',    num: '1', luaTemplate: "openspace.navigation.addGlobalRotation(0, {VALUE})", min: '-1.5', max: '1.5' },
         { type: 'Axis',    num: '2', luaTemplate: "openspace.navigation.addGlobalRoll({VALUE})",        min: '-1.5', max: '1.5' },
-        { type: 'Trigger', num: '7', luaTemplate: "openspace.navigation.addTruckMovement({VALUE})",     min: '0',    max: '3.0' },
-        { type: 'Trigger', num: '6', luaTemplate: "openspace.navigation.addTruckMovement(-{VALUE})",    min: '0',    max: '3.0' },
+        { type: 'Trigger', num: '7', luaTemplate: "openspace.time.InterpolateNextDeltaTimeStep()",        min: '0',    max: '1.5' },
+        { type: 'Trigger', num: '6', luaTemplate: "openspace.time.InterpolatePreviousDeltaTimeStep()",       min: '0',    max: '1.5' },
         ...COMMON_BUTTONS
       ]
     };
